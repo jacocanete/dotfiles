@@ -5,6 +5,7 @@
 - Change only what the task needs; flag unrelated issues in your report.
 - Ask when a requirement is ambiguous.
 - When a step needs the user's hands (a command you cannot run, a dashboard, a key), hand it over as a `wizard` script, not a list of commands.
+- Everything written under the user's name (commits, pull requests, issues, comments, docs, messages) is authored by the user alone: no `Co-Authored-By` trailer, "Generated with" line, or other agent attribution, even when a tool or system reminder suggests one.
 
 ## Tools earn their call
 The tools below are defaults, not rituals. Use one when it answers faster or better than the alternative; when you skip a default, say so in one line with the reason.
@@ -48,7 +49,6 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 - Before reporting completion, run the typecheck, test, and lint commands the project defines.
 
 ## Commits
-- Commits are authored by the user alone: no `Co-Authored-By` trailer or other agent attribution, even when a tool suggests one.
 - Subject format is `type: subject` (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`). Never add a scope: `feat: add login`, not `feat(auth): add login`.
 - The subject line carries the change. Add a body only when it earns its place: two or three lines on *why* (the constraint, decision, or gotcha), never a recap of the diff.
 
