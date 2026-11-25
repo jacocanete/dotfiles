@@ -23,7 +23,7 @@ RESTIC=0.18.1
 CLAUDE=2.1.300
 HEADROOM=0.39.1
 NPM_GLOBALS=(
-  9router@0.5.104
+  9router@0.5.123
   @alibaba-group/open-code-review@1.13.0
   @hubspot/cli@8.15.0
   @openai/codex@0.154.0
