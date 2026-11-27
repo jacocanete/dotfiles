@@ -159,7 +159,8 @@
     "posthog@claude-plugins-official": true,
     "humanizer@humanizer": true,
     "impeccable@impeccable": true,
-    "caveman@caveman": true
+    "caveman@caveman": true,
+    "hallmark@hallmark": true
   },
   "extraKnownMarketplaces": {
     "context7-marketplace": {
@@ -208,6 +209,12 @@
       "source": {
         "source": "github",
         "repo": "JuliusBrussee/caveman"
+      }
+    },
+    "hallmark": {
+      "source": {
+        "source": "github",
+        "repo": "Nutlope/hallmark"
       }
     }
   },
