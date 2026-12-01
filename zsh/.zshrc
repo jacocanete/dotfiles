@@ -150,7 +150,9 @@ fi
 
 export EDITOR=nvim
 
-if [[ -z "$ZELLIJ" && -z "$NO_ZELLIJ" ]] && command -v zellij >/dev/null 2>&1; then
+# Claude Desktop's Terminal panel ignores OSC 52, so zellij's mouse-select copy
+# never reaches the laptop clipboard; the panel keeps a plain shell instead.
+if [[ -z "$ZELLIJ" && -z "$NO_ZELLIJ" && "$TERM_PROGRAM" != "claude-desktop" ]] && command -v zellij >/dev/null 2>&1; then
   # The phone connects over mosh, which leaves SSH_TTY unset but keeps
   # SSH_CONNECTION; its narrow screen needs a borderless, font-safe layout.
   if [[ "$HOST" == "home-dev" && "${SSH_CONNECTION%% *}" == "10.121.16.132" ]]; then
