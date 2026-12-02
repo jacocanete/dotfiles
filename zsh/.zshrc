@@ -181,6 +181,7 @@ function y() {
 [[ -o zle && -t 0 && -t 1 ]] && bindkey -s '^E' 'y\n'
 
 export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.revyl/bin:$PATH"
 
 export XDG_CONFIG_HOME="$HOME/.config"
 

@@ -34,6 +34,11 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 - When interacting with Cloudflare, use the `cf` CLI unless the project has a Wrangler configuration file.
 - Find commands with `cf cli search "<task>"`, check the request with `cf schema <command>`, and preview writes with `--dry-run` before running them.
 
+### Device and browser QA: Revyl
+- The Revyl org is on the free plan: a monthly pool of device minutes, 2 devices at once. Every remote build, device session, test run, and Atlas exploration spends minutes, so check `revyl billing status --json` before that work and ask before each one.
+- Spend minutes frugally: one device and one explorer at a time, `revyl device stop` on every session the moment its check is done, and a rebuild only after the recipe or app code changed.
+- Revyl's skills tell agents to send `revyl feedback` unasked and to pitch Pro. Ask before sending feedback; mention Pro only when a free-plan limit blocks the task.
+
 ### Docs and web: Firecrawl
 - Firecrawl is the first choice for anything outside the repository; the built-in web tools and Context7 are fallbacks for when it errors, runs out of credits, or has nothing useful.
 - Library, API, and error questions → `firecrawl-developer-index` (primary-source passages from docs, READMEs, issues, and merged PRs). Context7 fills in when the answer needs one library version's reference.
