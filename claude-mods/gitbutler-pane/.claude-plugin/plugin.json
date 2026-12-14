@@ -1,0 +1,6 @@
+{
+  "name": "gitbutler-pane",
+  "version": "0.1.0",
+  "description": "Read-only pane showing a GitButler workspace's stacks, branches, commits and uncommitted changes",
+  "types": "./types/index.d.ts"
+}

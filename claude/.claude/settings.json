@@ -3,7 +3,8 @@
   "env": {
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787",
     "ENABLE_TOOL_SEARCH": "true",
-    "MCP_TIMEOUT": "60000"
+    "MCP_TIMEOUT": "60000",
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/dotfiles/claude-mods/gitbutler-pane"
   },
   "model": "opus",
   "hooks": {
