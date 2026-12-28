@@ -1,0 +1,24 @@
+# Omarchy environment (OMARCHY_PATH + PATH), needed even for non-interactive shells
+[[ -r /usr/share/omarchy/default/bash/env-bootstrap ]] && source /usr/share/omarchy/default/bash/env-bootstrap
+
+# If not running interactively, don't do anything else (leave this above the rc source)
+[[ $- != *i* ]] && return
+
+# All the default Omarchy aliases and functions
+# (don't mess with these directly, just overwrite them here!)
+source "$OMARCHY_PATH/default/bash/rc"
+
+# Add your own exports, aliases, and functions here.
+#
+# Make an alias for invoking commands you use constantly
+# alias p='python'
+
+# Mark kitty windows running zellij, so pasting an image into a nested home-dev
+# session uploads it (see `home-dev paste` and ~/.config/kitty/kitty.conf)
+zellij() {
+  local rc
+  [[ -t 1 && -z $ZELLIJ ]] && printf '\e]1337;SetUserVar=local_zellij=MQ==\a'
+  command zellij "$@"; rc=$?
+  [[ -t 1 && -z $ZELLIJ ]] && printf '\e]1337;SetUserVar=local_zellij=\a'
+  return $rc
+}

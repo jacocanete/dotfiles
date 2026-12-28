@@ -219,7 +219,7 @@
     }
   },
   "tui": "fullscreen",
-  "theme": "dark",
+  "theme": "custom:omarchy",
   "autoMode": {
     "environment": [
       "### Org-wide",

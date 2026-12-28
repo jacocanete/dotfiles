@@ -27,6 +27,7 @@ package-name/
 | mpd | Music Player Daemon |
 | rmpc | Rust MPD Client |
 | ssh | SSH client configuration and development VM launcher |
+| omarchy | Omarchy desktop: shortcuts, menu, bar widget, theme hook, bash, and SSH client overrides |
 | ddev | Private DNS and HTTPS trust setup for DDEV sites on `home-dev` |
 | localwp | Local WP desktop entry |
 | agents | Shared global `AGENTS.md` for every coding agent, imported by `~/.claude/CLAUDE.md` and loaded by OpenCode through `instructions` |
@@ -90,6 +91,31 @@ cd ~/dotfiles
 stow */
 ```
 
+Leave out `omarchy` or `bash`: both own `~/.bashrc`.
+
+### Omarchy desktop
+
+The desktop keeps this repository in `~/Projects/jacocanete/dotfiles`. The
+`omarchy` package builds on Omarchy's own defaults, so back up and remove the
+files it replaces before stowing:
+
+```bash
+sudo pacman -S stow zellij kitty
+cd ~/Projects/jacocanete/dotfiles
+stow --no-folding --target="$HOME" omarchy kitty zellij ssh git ddev
+setup-ddev-client
+```
+
+`git` replaces Omarchy's `~/.config/git/config`. Copy the `personal.pub` and
+`work.pub` public keys into `~/.ssh`; 1Password's SSH agent holds the private
+keys. Add the `jacocanete.home-dev` widget to the bar in
+`~/.config/omarchy/shell.json`, which is not tracked because Omarchy rewrites it.
+Chrome keeps its own trust store, so import the DDEV CA there as well.
+
+kitty, Zellij, and Claude Code and Neovim on `home-dev` follow the Omarchy
+theme. The `theme-set` hook runs `home-dev theme`, which sends the colors to
+`~/.local/share/home-dev-client` and `~/.claude/themes` on the VM.
+
 ### Install specific packages
 
 ```bash
@@ -116,7 +142,13 @@ After stowing the `ssh` package, start the VM if needed and connect with:
 home-dev
 ```
 
-Arguments are passed to SSH as a remote command, for example `home-dev uptime`.
+It attaches to the `dev` Zellij session and reconnects if the connection drops.
+Any other arguments run as a remote command, for example `home-dev uptime`.
+On Omarchy it also opens projects, DDEV sites, and the VM's files from the
+desktop (`Super+D`, or the server icon in the bar); `home-dev --help` lists the
+subcommands. Pasting an image into a `home-dev` window in kitty uploads it and
+pastes its path.
+
 With Zellij 0.45.1 or newer, input automatically routes into the remote session.
 Press `Ctrl-g`, `o`, then `]` to return to the local session.
 
@@ -238,7 +270,7 @@ that can remain VM-local.
 
 DDEV sites use private wildcard DNS through `home-dev` and names under
 `dev.test`, such as `https://wp-theme-star-engineer.dev.test`. ZTNet distributes
-the `dev.test` search domain and `10.121.16.20` DNS server. Approved Fedora
+the `dev.test` search domain and `10.121.16.20` DNS server. Approved Arch and Fedora
 clients can install persistent split DNS and trust the DDEV certificate
 authority with:
 
@@ -251,14 +283,14 @@ The machine must already be authorized and online in `homelab-network`. The
 script exits with join instructions otherwise; it does not join or modify
 NetworkManager. It discovers the ZeroTier interface, enables managed DNS,
 installs a `systemd-resolved` split-DNS service, verifies the pinned DDEV CA
-fingerprint, updates Fedora's trust store, and tests the site. Normal internet
+fingerprint, updates the system trust store, and tests the site. Normal internet
 DNS remains unchanged because only `~dev.test` is routed through `home-dev`.
 
 ### Zellij and OpenCode Web on `home-dev`
 
 Open `https://zellij.dev.test` or `https://opencode.dev.test` from an approved
 ZeroTier client. These names require the running DDEV Traefik router and its
-local CA trusted on the client. Fedora installs it with `setup-ddev-client`;
+local CA trusted on the client. Arch and Fedora install it with `setup-ddev-client`;
 Android needs its CA installed separately. Traefik terminates trusted client
 TLS and proxies WebSockets to the two host services.
 

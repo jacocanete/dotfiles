@@ -1,0 +1,6 @@
+{
+  "up": "home-dev is up. Click for projects, right-click for more",
+  "off": "home-dev is off. Click to start it",
+  "unreachable": "Can't reach home-dev. Check ZeroTier",
+  "checking": "Checking home-dev"
+}

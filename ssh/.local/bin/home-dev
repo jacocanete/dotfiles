@@ -1,67 +1,266 @@
-#!/bin/sh
+#!/bin/bash
+# home-dev: use the development VM as part of the Omarchy desktop.
+#
+#   home-dev                 open the "dev" zellij session, reconnecting if it drops
+#   home-dev open <path>     open a project's own session (path relative to ~ on the VM)
+#   home-dev pick            choose a project from the Omarchy menu, open or focus its window
+#   home-dev another         open a second window in the focused window's project
+#   home-dev sites           choose a DDEV site, start it if needed, open it as an app
+#   home-dev files           browse the VM's files in the file manager
+#   home-dev send <file>     upload a file to ~/Uploads, copy its remote path
+#   home-dev start           start the VM if it is off
+#   home-dev status          print up, off or unreachable
+#   home-dev <command...>    run a command on the VM
+set -uo pipefail
 
-set -eu
+SERVER=home-server TARGET=home-server-dev
+REMOTE_DIR=.local/share/home-dev-client
+SERVER_IP=10.121.16.22 TARGET_IP=10.121.16.20
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/home-dev
+ZELLIJ='$HOME/.local/bin/zellij'
 
-target=home-server-dev
-action=${1:-}
+say() { printf 'home-dev: %s\n' "$*" >&2; }
+# Desktop actions have no terminal, so they report through a notification.
+notify() { omarchy-notification-send --app-name home-dev -g 󰒋 "$@" >/dev/null 2>&1; }
+die() { say "$*"; [[ -t 2 ]] || notify "home-dev" "$*"; exit 1; }
+port_open() { timeout 2 bash -c "</dev/tcp/$1/22" 2>/dev/null; }
 
-if [ "$action" = "send" ]; then
-	if [ "$#" -ne 2 ]; then
-		printf '%s\n' "usage: home-dev send <local-file>" >&2
-		exit 1
-	fi
-
-	local_file=$2
-	if [ ! -f "$local_file" ]; then
-		printf '%s\n' "home-dev: file not found: $local_file" >&2
-		exit 1
-	fi
-fi
-
-result=$(
-	ssh -o BatchMode=yes -o ConnectTimeout=5 home-server '
-		state=$(LC_ALL=C virsh -c qemu:///system domstate home-dev 2>/dev/null) || exit 1
-		if [ "$state" = "running" ]; then
-			printf "%s\n" running
-		elif virsh -c qemu:///system start home-dev >/dev/null 2>&1; then
-			printf "%s\n" started
-		elif [ "$(LC_ALL=C virsh -c qemu:///system domstate home-dev 2>/dev/null)" = "running" ]; then
-			printf "%s\n" running
-		else
-			exit 1
-		fi
-	'
-) || {
-	printf '%s\n' "home-dev: could not start the VM" >&2
-	exit 1
+status() {
+  if port_open $TARGET_IP; then echo up
+  elif port_open $SERVER_IP; then echo off
+  else echo unreachable; fi
 }
 
-if [ "$result" = "started" ]; then
-	printf '%s\n' "home-dev: VM started; waiting for SSH"
-fi
+ensure_up() {
+  port_open $TARGET_IP && return 0
+  ssh -o BatchMode=yes -o ConnectTimeout=5 $SERVER '
+    state() { LC_ALL=C virsh -c qemu:///system domstate home-dev 2>/dev/null; }
+    [ "$(state)" = running ] || virsh -c qemu:///system start home-dev >/dev/null 2>&1 || [ "$(state)" = running ]
+  ' || return 1
+  say "waiting for the VM"
+  local i
+  for ((i = 0; i < 45; i++)); do port_open $TARGET_IP && return 0; sleep 1; done
+  return 1
+}
 
-attempt=0
-while [ "$attempt" -lt 45 ]; do
-	if ssh -o BatchMode=yes -o ConnectTimeout=3 "$target" true 2>/dev/null; then
-		if [ "$action" = "send" ]; then
-			ssh "$target" 'mkdir -p "$HOME/Uploads"'
-			scp "$local_file" "$target:Uploads/"
-			remote_home=$(ssh "$target" 'printf %s "$HOME"')
-			remote_path="$remote_home/Uploads/$(basename "$local_file")"
+# Give Claude and Neovim on the VM the current Omarchy colors; both recolor live.
+push_theme() {
+  local theme=$HOME/.local/state/omarchy/current/theme data
+  [[ -f $theme/claude.json && -f $theme/colors.toml ]] || return 0
+  # One line of JSON each: Claude's theme, then the palette for Neovim.
+  data=$(jq -c . "$theme/claude.json" && python3 -I -c '
+import json, sys, tomllib
+print(json.dumps(tomllib.load(open(sys.argv[1], "rb"))))' "$theme/colors.toml") || return 1
+  [[ $data == "$(cat "$CACHE/theme" 2>/dev/null)" ]] && return 0
+  ssh -o BatchMode=yes -o ConnectTimeout=5 $TARGET "mkdir -p ~/.claude/themes ~/$REMOTE_DIR && cd ~/$REMOTE_DIR &&
+    printf 'layout {\n    pane\n}\n' > plain.kdl &&
+    IFS= read -r claude && IFS= read -r colors &&
+    printf '%s\n' \"\$claude\" > claude.tmp && mv claude.tmp ~/.claude/themes/omarchy.json &&
+    printf '%s\n' \"\$colors\" > colors.tmp && mv colors.tmp colors.json" <<<"$data" &&
+    mkdir -p "$CACHE" && printf '%s\n' "$data" >"$CACHE/theme"
+}
 
-			if command -v wl-copy >/dev/null 2>&1; then
-				printf '%s' "$remote_path" | wl-copy >/dev/null 2>&1 || true
-			fi
+# Attach to a zellij session; come back to it if the connection drops.
+attach() {
+  local dir=$1 session=$2 rc started remote look
+  # The ansi theme uses the terminal's own colors, so zellij follows Omarchy's
+  # theme. Project windows also drop its bars and frames: Hyprland has the windows.
+  look='--theme ansi'
+  [[ $session == dev ]] || look+=" --pane-frames false --default-layout \$HOME/$REMOTE_DIR/plain.kdl"
+  printf -v remote 'cd -- "$HOME"/%q 2>/dev/null; exec %s attach --create %q options %s' "$dir" "$ZELLIJ" "$session" "${look//\\/}"
+  # Marks the window so kitty's paste keys know it is on home-dev.
+  printf '\e]1337;SetUserVar=home_dev=MQ==\a'
+  while true; do
+    ensure_up || { say "can't reach the VM; retrying (Ctrl-C to stop)"; sleep 3; continue; }
+    push_theme
+    started=$SECONDS
+    ssh -t $TARGET "$remote"; rc=$?
+    # The dropped session can leave mouse tracking and the alternate screen on.
+    printf '\e[?1000l\e[?1002l\e[?1003l\e[?1006l\e[?1004l\e[?2004l\e[?1049l\e[?25h\e[<u'
+    ((rc == 255)) || return $rc
+    ((SECONDS - started >= 5)) || { say "could not sign in (is 1Password unlocked?)"; return $rc; }
+    say "connection lost, reconnecting (Ctrl-C to stop)"
+    sleep 2
+  done
+}
 
-			printf '%s\n' "$remote_path"
-			exit 0
-		fi
+# ~/Projects/<org>/<repo>, newest activity first.
+fetch_projects() {
+  mkdir -p "$CACHE"
+  local tmp; tmp=$(mktemp "$CACHE/projects.XXXX") || return 1
+  if ssh -o BatchMode=yes -o ConnectTimeout=5 $TARGET \
+    'cd && find Projects -mindepth 2 -maxdepth 3 -name .git -prune -printf "%T@ %h\n" | sort -rn | cut -d" " -f2-' >"$tmp" && [[ -s $tmp ]]; then
+    mv "$tmp" "$CACHE/projects"
+  else rm -f "$tmp"; return 1; fi
+}
 
-		exec ssh "$target" "$@"
-	fi
-	attempt=$((attempt + 1))
-	sleep 1
-done
+session_name() {
+  local base=${1##*/} org
+  # Two orgs can hold a repo of the same name; keep their sessions apart.
+  if (($(grep -cE "/${base//./\\.}\$" "$CACHE/projects" 2>/dev/null || true) > 1)); then
+    org=${1%/*}; base="${org##*/}-$base"
+  fi
+  printf '%s' "${base//[^A-Za-z0-9_.-]/-}"
+}
 
-printf '%s\n' "home-dev: SSH did not become ready" >&2
-exit 1
+# Focus the project's window if there is one, else open it.
+open_window() {
+  local path=$1 session class addr
+  session=${2:-$(session_name "$path")}
+  class="org.omarchy.home-dev.$session"
+  addr=$(hyprctl clients -j | jq -r --arg c "$class" 'first(.[] | select(.class == $c) | .address) // empty')
+  if [[ -n $addr ]]; then
+    hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+  else
+    exec setsid omarchy-launch-tui --app-id="$class" --title="${path##*/}" "$HOME/.local/bin/home-dev" open "$path" "$session"
+  fi
+}
+
+# Another window in the focused window's project, with a session of its own. A
+# session left behind by a closed window is picked up again before making a new one.
+another() {
+  local class session p base n=2
+  class=$(hyprctl activewindow -j | jq -r .class)
+  [[ $class == org.omarchy.home-dev.* && $class != *.dev ]] || { pick; return; }
+  session=${class#org.omarchy.home-dev.}
+  while IFS= read -r p; do
+    base=$(session_name "$p")
+    if [[ $session == "$base" || $session =~ ^"$base"\+[0-9]+$ ]]; then
+      while hyprctl clients -j | jq -e --arg c "org.omarchy.home-dev.$base+$n" 'any(.[]; .class == $c)' >/dev/null; do ((n++)); done
+      open_window "$p" "$base+$n"
+      return
+    fi
+  done < <(grep -F -- "$(sed 's/+[0-9]*$//' <<<"${session##*-}")" "$CACHE/projects")
+  pick
+}
+
+pick() {
+  if [[ -s $CACHE/projects ]]; then
+    (fetch_projects &) >/dev/null 2>&1 # show the last list now, refresh for next time
+  else
+    ensure_up && fetch_projects || die "Can't list projects. Is the VM reachable and 1Password unlocked?"
+  fi
+  local -a rows=(); local p choice
+  while IFS= read -r p; do
+    rows+=("󰉋"$'\t'"${p##*/}"$'\t'"${p%/*}")
+  done <"$CACHE/projects"
+  choice=$(omarchy-menu-select "home-dev" "${rows[@]}") || exit 0
+  [[ -n $choice ]] || exit 0
+  open_window "${choice#*$'\t'}/${choice%%$'\t'*}"
+}
+
+# `ddev list` takes seconds, so keep names and addresses and refresh them behind
+# the menu. What is running comes from Docker, which answers at once.
+fetch_sites() {
+  mkdir -p "$CACHE"
+  local tmp; tmp=$(mktemp "$CACHE/sites.XXXX") || return 1
+  if ssh -o BatchMode=yes -o ConnectTimeout=5 $TARGET 'ddev list -j 2>/dev/null' |
+    jq -r 'select(.raw|type=="array") | .raw | sort_by(.name)[] | [.name, .primary_url] | @tsv' >"$tmp" && [[ -s $tmp ]]; then
+    mv "$tmp" "$CACHE/sites"
+  else rm -f "$tmp"; return 1; fi
+}
+
+sites() {
+  ensure_up || die "Can't reach the VM"
+  if [[ -s $CACHE/sites ]]; then
+    (fetch_sites &) >/dev/null 2>&1
+  else
+    notify "Loading your sites" "Only slow the first time"
+    fetch_sites || die "Can't list sites"
+  fi
+  local running choice name url
+  running=$(ssh -o BatchMode=yes $TARGET 'docker ps --filter label=com.docker.compose.service=web --filter status=running --format "{{.Label \"com.ddev.site-name\"}}"') || die "Can't sign in. Is 1Password unlocked?"
+  local -a on=() off=()
+  while IFS=$'\t' read -r name url; do
+    if grep -qxF -- "$name" <<<"$running"; then on+=("󰖟"$'\t'"$name"$'\t'"running")
+    else off+=("󰖟"$'\t'"$name"$'\t'"stopped"); fi
+  done <"$CACHE/sites"
+  choice=$(omarchy-menu-select "Sites" "${on[@]}" "${off[@]}") || exit 0
+  [[ -n $choice ]] || exit 0
+  name=${choice%%$'\t'*}
+  url=$(awk -F'\t' -v n="$name" '$1 == n { print $2; exit }' "$CACHE/sites")
+  [[ $url == http://* || $url == https://* ]] || die "$name has no address"
+  if [[ ${choice#*$'\t'} != running ]]; then
+    notify "Starting $name" "This can take a minute"
+    ssh -o BatchMode=yes $TARGET "ddev start -y $(printf %q "$name")" >/dev/null 2>&1 || die "$name didn't start"
+  fi
+  exec omarchy-launch-webapp "$url"
+}
+
+# Connect the VM's files as a folder, ~/home-dev, that any app can use. GVfs
+# signs in with the same SSH setup, so this needs no extra login.
+files() {
+  local dir="${XDG_RUNTIME_DIR:?}/gvfs/sftp:host=$TARGET/home/jacocanete"
+  ensure_up || die "Can't reach the VM"
+  # A mount left over from a dropped connection still exists but can't be read.
+  if ! timeout 5 ls "$dir" >/dev/null 2>&1; then
+    gio mount -u "sftp://$TARGET/" >/dev/null 2>&1
+    timeout 40 gio mount "sftp://$TARGET/" </dev/null >/dev/null 2>&1
+    # The folder can appear a moment after the mount does.
+    local i; for ((i = 0; i < 20; i++)); do timeout 5 ls "$dir" >/dev/null 2>&1 && break; sleep 0.25; done
+    ((i < 20)) || die "Can't open the VM's files. Is 1Password unlocked?"
+  fi
+  [[ -e $HOME/home-dev && ! -L $HOME/home-dev ]] || ln -sfn "$dir" "$HOME/home-dev"
+  exec setsid uwsm-app -- folio "$HOME/home-dev"
+}
+
+upload() {
+  local file=$1 name remote
+  [[ -f $file ]] || die "file not found: $file"
+  name=$(basename -- "$file")
+  ensure_up || die "Can't reach the VM"
+  ssh -o BatchMode=yes $TARGET 'mkdir -p "$HOME/Uploads"' &&
+    scp -q -o BatchMode=yes -- "$file" "$TARGET:Uploads/" || die "Upload failed"
+  remote=$(ssh -o BatchMode=yes $TARGET 'printf %s "$HOME"')/Uploads/$name
+  [[ -n ${NO_COPY:-} ]] || printf '%s' "$remote" | wl-copy >/dev/null 2>&1
+  printf '%s\n' "$remote"
+}
+
+# Is this kitty window showing home-dev: directly, or in the focused pane of a
+# local zellij? Zellij starts the window title with its session name.
+shows_home_dev() {
+  local window=$1 info session; shift
+  info=$("$@" ls --match "id:$window" | jq -c 'first(.[].tabs[].windows[])') || return 1
+  [[ $(jq -r '.user_vars.home_dev // empty' <<<"$info") == 1 ]] && return 0
+  session=$(jq -r '.title | split(" | ")[0]' <<<"$info")
+  zellij list-sessions -s 2>/dev/null | grep -qxF -- "$session" || return 1
+  zellij -s "$session" action list-clients 2>/dev/null | tail -n +2 |
+    grep -qE '(^|[ /])home-dev( |$)|ssh .*(home-server-dev|10\.121\.16\.20)'
+}
+
+# Called by kitty when a paste key is pressed in a home-dev window. An image is
+# uploaded and its path pasted, which Claude and OpenCode turn into an
+# attachment. Anything else does what the key normally does.
+paste() {
+  local window=$1 key=$2 type file remote
+  # kitty starts this directly, and names its socket after its own pid.
+  local -a kitty=(kitten @ --to "${KITTY_LISTEN_ON:-unix:$XDG_RUNTIME_DIR/omarchy-kitty-$PPID}")
+  type=$(wl-paste --list-types 2>/dev/null | grep -m1 -xE 'image/(png|jpeg|webp|gif)')
+  if [[ -z $type ]] || ! shows_home_dev "$window" "${kitty[@]}"; then
+    if [[ $key == ctrl+v ]]; then "${kitty[@]}" send-text --match "id:$window" '\x16'
+    else "${kitty[@]}" action --match "id:$window" paste_from_clipboard; fi
+    return
+  fi
+  file=$(mktemp -d "${XDG_RUNTIME_DIR:?}/home-dev-paste.XXXX")/paste-$(date +%Y%m%d-%H%M%S).${type#image/}
+  wl-paste --type "$type" >"$file"
+  remote=$(NO_COPY=1 upload "$file"); local rc=$?
+  rm -r -- "${file%/*}"
+  ((rc == 0)) || { notify "Image not pasted" "Couldn't upload it to home-dev"; return 1; }
+  printf '%s' "$remote" | "${kitty[@]}" send-text --match "id:$window" --bracketed-paste=enable --stdin
+}
+
+case ${1:-} in
+"") attach "" dev ;;
+open) [[ $# == [23] ]] || die "usage: home-dev open <path>"; attach "$2" "${3:-$(session_name "$2")}" ;;
+another) another ;;
+theme) port_open $TARGET_IP && push_theme ;;
+pick) pick ;;
+sites) sites ;;
+files) files ;;
+paste) paste "$2" "$3" ;;
+send) [[ $# == 2 ]] || die "usage: home-dev send <local-file>"; upload "$2" ;;
+start) if ensure_up; then notify "home-dev is ready"; else die "Couldn't start the VM"; fi ;;
+status) status ;;
+-h | --help) sed -n '2,13s/^# \{0,1\}//p' "$0" ;;
+*) ensure_up || die "Can't reach the VM"; exec ssh $TARGET "$@" ;;
+esac

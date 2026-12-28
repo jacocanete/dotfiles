@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "jacocanete.home-dev",
+  "name": "home-dev",
+  "version": "1.0.0",
+  "author": "jacocanete",
+  "description": "Shows whether the home-dev VM is reachable, and opens its projects",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": { "displayName": "home-dev", "description": "Status of the home-dev VM", "category": "Tools", "allowMultiple": false, "defaultSection": "right" }
+}
