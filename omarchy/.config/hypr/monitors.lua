@@ -35,3 +35,16 @@ hl.env("GDK_SCALE", "1")
 
 -- Variable refresh rate (0 = off, 1 = always, 2 = fullscreen only, 3 = fullscreen games/video).
 -- hl.config({ misc = { vrr = 2 } })
+
+-- When this monitor sleeps it disconnects, and Hyprland stands in a "FALLBACK"
+-- monitor. Omarchy would renumber the workspaces onto it and couldn't give the
+-- first one its number back, so windows on 1 woke up on 2. Leave them alone
+-- until a real monitor is there.
+local reconcile = o.workspaces.reconcile
+o.workspaces.reconcile = function(added, gone)
+  for _, monitor in ipairs(hl.get_monitors()) do
+    if monitor.name ~= "FALLBACK" and monitor.name ~= gone then
+      return reconcile(added, gone)
+    end
+  end
+end
