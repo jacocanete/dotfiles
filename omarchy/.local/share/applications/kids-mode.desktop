@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Kids Mode
+Comment=Colors and sounds for little hands
+Exec=/home/jacocanete/.local/bin/kids-mode
+Icon=kids-mode
+Terminal=false
+Categories=Game;

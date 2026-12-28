@@ -37,4 +37,6 @@
   "home-dev.opencode": {"icon":"󰚩","label":"OpenCode","action":"omarchy-launch-webapp https://opencode.dev.test"},
   "home-dev.files": {"icon":"󰉖","label":"Files","action":"~/.local/bin/home-dev files"},
   "home-dev.start": {"icon":"󰐥","label":"Start VM","action":"~/.local/bin/home-dev start","when":"[ \"$(~/.local/bin/home-dev status)\" = off ]"},
+
+  "kids-mode": {"icon":"󰮭","label":"Kids mode","action":"~/.local/bin/kids-mode"},
 }

@@ -1,0 +1,38 @@
+#!/bin/bash
+# kids-mode: a full-screen toy for little ones. Every key, click and mouse
+# movement makes colors and sounds, and nothing reaches the desktop.
+#
+#   kids-mode         start (hold Ctrl + Shift + Q for 2 seconds to leave)
+#   kids-mode stop    leave from elsewhere; Ctrl + Alt + Shift + Super + Q does the same
+set -uo pipefail
+
+DIR=${XDG_DATA_HOME:-$HOME/.local/share}/kids-mode
+
+case ${1:-} in
+"") ;;
+stop) exec quickshell kill -p "$DIR" --any-display ;;
+*) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 0 ;;
+esac
+
+exec 9>"${XDG_RUNTIME_DIR:?}/kids-mode.lock"
+flock -n 9 || exit 0
+
+dnd() { omarchy-shell notifications isDnd 2>/dev/null; }
+set_dnd() { omarchy-shell -q notifications setDnd "$1" && omarchy-shell -q omarchy.indicators refresh; } 9>&-
+
+silenced=0
+cleanup() {
+  hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null
+  ((silenced)) && [[ $(dnd) == on ]] && set_dnd off
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+if [[ $(dnd) == off ]]; then
+  set_dnd on
+  silenced=1
+fi
+
+# The "kids" submap (hypr/bindings.lua) holds none of the desktop's shortcuts.
+hyprctl dispatch 'hl.dsp.submap("kids")' >/dev/null
+quickshell -n -p "$DIR" 9>&-

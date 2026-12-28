@@ -36,3 +36,9 @@ hl.unbind("ALT + Alt_R")
 if o.dictation_installed() then
   o.bind_hold("F9", "Start dictation (push-to-talk)", "omarchy-dictation start", "Stop dictation (push-to-talk)", "omarchy-dictation stop", { ignore_mods = true })
 end
+
+-- Kids mode turns every shortcut off by switching to this set, which only holds
+-- a way out in case its own (hold Ctrl + Shift + Q) ever fails.
+hl.define_submap("kids", function()
+  hl.bind("SUPER + CTRL + ALT + SHIFT + Q", hl.dsp.exec_cmd("~/.local/bin/kids-mode stop; hyprctl dispatch 'hl.dsp.submap(\"reset\")'"))
+end)

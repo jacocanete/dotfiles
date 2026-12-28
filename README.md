@@ -116,6 +116,14 @@ kitty, Zellij, and Claude Code and Neovim on `home-dev` follow the Omarchy
 theme. The `theme-set` hook runs `home-dev theme`, which sends the colors to
 `~/.local/share/home-dev-client` and `~/.claude/themes` on the VM.
 
+`kids-mode` covers the screen with a toy that answers every key, click and mouse
+movement with colors and sounds, and turns the desktop's shortcuts off. Hold
+`Ctrl+Shift+Q` for two seconds to leave. `make-sounds.py` in
+`~/.local/share/kids-mode` regenerates its sounds.
+
+`hypr/monitors.lua` sets `GDK_SCALE` to 1 for a 1080p monitor; on a high-density
+one, comment it out again or Steam and other XWayland apps will be tiny.
+
 ### Install specific packages
 
 ```bash
