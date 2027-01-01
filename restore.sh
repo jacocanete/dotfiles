@@ -43,9 +43,6 @@ stow --no-folding --restow --ignore='^/\.ssh' -d "$DOT" -t "$HOME" \
   agents backup claude ddev git herdr lazygit nvim opencode services ssh yazi zsh
 
 echo "==> services"
-# The File Browser stack joins DDEV's router network, which only exists once a DDEV project has started.
-docker network inspect ddev_default >/dev/null 2>&1 || docker network create ddev_default >/dev/null
-docker compose -f "$HOME/.config/filebrowser/docker-compose.yaml" up -d
 systemctl --user daemon-reload
 systemctl --user enable "${UNITS[@]}"
 # restart, not start: picks up EnvironmentFiles and state restored above.

@@ -10,7 +10,7 @@ export PATH=$HOME/.local/bin:$PATH
 
 # Only service state that git cannot recreate; project and site databases are rebuilt from their repos.
 # Hindsight is retired, but its memories stay recoverable while the volume exists.
-KEEP_VOLUMES='^(hindsight_hindsight-data|filebrowser-quantum-state)$'
+KEEP_VOLUMES='^hindsight_hindsight-data$'
 
 rc=0
 # All of $HOME minus the excludes file, so new auth stores are covered without edits here.
@@ -23,14 +23,13 @@ trap unpause EXIT
 
 volumes=$(docker volume ls -q) || { echo "cannot list docker volumes" >&2; volumes=; rc=1; }
 for vol in $(grep -E "$KEEP_VOLUMES" <<<"$volumes"); do
-  # ./tmp is File Browser's rebuildable search index (1.4 GB); Hindsight has none.
   # Pausing freezes writers, so the tar is a crash-consistent point-in-time copy.
   # ponytail: crash-consistent DB copies, switch to pg_dump/ddev export-db if a restore ever fails.
   for c in $(docker ps -q --filter "volume=$vol"); do
     docker pause "$c" >/dev/null && paused+=("$c")
   done
   restic backup --tag volume --stdin-filename "$vol.tar" --stdin-from-command -- \
-    docker run --rm -v "$vol:/v:ro" alpine:3.20 tar -C /v --exclude=./tmp -cf - . || rc=1
+    docker run --rm -v "$vol:/v:ro" alpine:3.20 tar -C /v -cf - . || rc=1
   unpause
 done
 

@@ -45,7 +45,7 @@ package-name/
 | agents | Shared global `AGENTS.md` for every coding agent, imported by `~/.claude/CLAUDE.md` and loaded by OpenCode through `instructions` |
 | claude | Claude Code settings, status line, skills shared with OpenCode (which also reads `~/.claude/skills`), and the Coolify MCP headers helper |
 | opencode | OpenCode configuration, OpenCode-only rules, skills, commands, plugins, and `home-dev` Web service |
-| services | `home-dev` user units (diagnostics) and the File Browser stack |
+| services | `home-dev` user units (diagnostics) |
 | backup | Nightly restic backup of `home-dev` state to Backblaze B2 |
 
 ## Rebuild `home-dev` from scratch
@@ -53,11 +53,11 @@ package-name/
 The dotfiles hold the recipe; restic on Backblaze B2 holds the state the recipe
 cannot regenerate: all of `$HOME` minus the caches and toolchains listed in
 `backup/.config/restic/excludes` (app state and auth, secrets files, and the
-DDEV mkcert CA), plus the File Browser Docker volume and the retired Hindsight one.
+DDEV mkcert CA), plus the retired Hindsight Docker volume.
 `~/Projects`, `~/Sites`, and site databases are not backed up: push
 repositories to their remotes, and re-clone or re-pull sites after a rebuild.
-The Traefik route for File Browser is tracked in the `ddev` package. Hand-made secrets also live off-box as Bitwarden
-secure notes, one per file, listed in `secrets.list`: `home-dev restic` (repository
+Hand-made secrets also live off-box as Bitwarden secure notes, one per file,
+listed in `secrets.list`: `home-dev restic` (repository
 URL, B2 key, restic password) plus the Coolify MCP, Figma, OCR and
 Firecrawl keys. Run `~/dotfiles/save-secrets-wizard.sh` after adding or rotating
 one; the rebuild wizard writes them back before the restore.
