@@ -112,7 +112,7 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 
 ## Working alongside other agents
 Before your first edit in a repository, find out who else is in it:
-- Inside Herdr (`HERDR_ENV=1`), run `herdr agent list` and look for another agent whose `cwd` is in the repository. `herdr agent read <pane>` shows its task and files.
+- Inside Herdr (`HERDR_ENV=1`), run `herdr agent list`, then `herdr agent read <pane>` on every other agent whose `cwd` is the repository, inside it, or a parent folder of it. `cwd` is often just where the agent was started, so its screen decides which repository and files it is working on.
 - Everywhere, check for uncommitted changes you did not make. They belong to the user or another agent, possibly one Herdr cannot see, such as a desktop app session.
 
 Then act on what you found:
