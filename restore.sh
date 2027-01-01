@@ -41,7 +41,7 @@ restic snapshots --tag volume --host home-dev --latest 1 --json |
 
 echo "==> re-link dotfiles over restored files"
 stow --no-folding --restow --ignore='^/\.ssh' -d "$DOT" -t "$HOME" \
-  agents backup claude ddev git hindsight lazygit nvim opencode services ssh yazi zellij zsh
+  agents backup claude ddev git herdr hindsight lazygit nvim opencode services ssh yazi zsh
 
 echo "==> services"
 # The compose stacks join DDEV's router network, which only exists once a DDEV project has started.
