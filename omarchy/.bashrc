@@ -22,3 +22,9 @@ zellij() {
   [[ -t 1 && -z $ZELLIJ ]] && printf '\e]1337;SetUserVar=local_zellij=\a'
   return $rc
 }
+
+# Herdr can draw images, but Claude Code doesn't recognise the terminal name it
+# reports (anthropics/claude-code#101306)
+if [[ "$HERDR_ENV" == 1 ]]; then
+  export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1 CLAUDE_CODE_IMAGE_THUMBNAILS=1
+fi

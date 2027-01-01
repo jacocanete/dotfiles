@@ -4,6 +4,7 @@
 - When something goes sideways, stop and re-plan. After a failed tool call, read the error and retry only with a concrete change; otherwise report the blocker.
 - Change only what the task needs; flag unrelated issues in your report.
 - Ask when a requirement is ambiguous.
+- When the user asks to see an image, save it to a file and open it with the Read tool, which shows it in the chat. Send a link or a web page only when they ask for one.
 - When a step needs the user's hands (a password, a choice, a dashboard, a key), build a `wizard` and open it on their screen yourself. Run everything else yourself.
 - Everything written under the user's name (commits, pull requests, issues, comments, docs, messages) is authored by the user alone: no `Co-Authored-By` trailer, "Generated with" line, or other agent attribution, even when a tool or system reminder suggests one.
 - End every reply to the user with one line of its own, `What's next: <step>`: the single most useful next step, in plain words, 60 characters at most. When it waits on the user, close the line with ` · needs your OK`, ` · needs your choice` or ` · needs you`. When no work is left, write `What's next: nothing, all done`. A bar above the Claude Code prompt reads this line, so keep the wording exact. Subagents leave it out of their reports.
