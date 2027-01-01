@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Give an Omarchy machine the Claude Code setup home-dev has: settings, skills,
+# plugins, MCP servers and command-line tools. Safe to re-run. Copies no
+# credentials, so sign in to each tool afterwards.
+set -euo pipefail
+
+DOT=$HOME/Projects/jacocanete/dotfiles
+BIN=$HOME/.local/bin
+CLAUDE_DIR=$HOME/.claude
+SERVER=home-server-dev
+BACKUPS=$HOME/.local/state/setup-claude/$(date +%s)
+DD=$HOME/Projects/digitalimpulse/claude-skills
+# Keep these at the versions home-dev runs.
+NPM_GLOBALS=(
+  @alibaba-group/open-code-review@1.15.6
+  agent-browser@0.36.0
+  cf@1.0.0-beta.18
+  firecrawl-cli@1.24.6
+)
+failed=()
+
+log() { printf '\n==> %s\n' "$*"; }
+try() { "$@" || failed+=("$*"); }
+
+# link SOURCE DEST replaces links, and moves a real file aside first. Backups
+# live outside ~/.claude, where an old skill would still be loaded.
+link() {
+  mkdir -p "$(dirname "$2")"
+  if [[ -e $2 && ! -L $2 ]]; then
+    local backup=$BACKUPS${2#"$HOME"}
+    mkdir -p "$(dirname "$backup")"
+    mv -- "$2" "$backup"
+  fi
+  ln -sfnr -- "$1" "$2"
+}
+
+log "settings and skills"
+link "$DOT/omarchy/.claude/settings.json" "$CLAUDE_DIR/settings.json"
+link "$DOT/claude/.claude/statusline-command.sh" "$CLAUDE_DIR/statusline-command.sh"
+link "$DOT/claude/.claude/output-styles/caveman-lite.md" "$CLAUDE_DIR/output-styles/caveman-lite.md"
+link "$DOT/claude/.local/bin/ghx" "$BIN/ghx"
+link "$DOT/claude/.config/coolify-mcp/headers.sh" "$HOME/.config/coolify-mcp/headers.sh"
+for skill in "$DOT"/claude/.claude/skills/*/; do
+  link "${skill%/}" "$CLAUDE_DIR/skills/$(basename "$skill")"
+done
+
+log "tools and shared skills from home-dev"
+mkdir -p "$BIN" "$HOME/.agents/skills"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+ssh -o BatchMode=yes "$SERVER" 'tar -chf - -C ~/.local/bin gh but clay -C ~/.revyl/bin revyl' | tar -xf - -C "$tmp"
+install -m 0755 "$tmp"/{gh,but,clay,revyl} "$BIN/"
+# shellcheck disable=SC2016 # expands on home-dev
+ssh -o BatchMode=yes "$SERVER" 'cd ~/.agents/skills && tar -cf - remotion-* revyl-cli*' | tar -xf - -C "$HOME/.agents/skills"
+for skill in "$HOME"/.agents/skills/{remotion-,revyl-cli}*/; do
+  link "${skill%/}" "$CLAUDE_DIR/skills/$(basename "$skill")"
+done
+try npm install -g --prefix "$HOME/.local" "${NPM_GLOBALS[@]}"
+
+log "DemandDrive skills"
+[[ -d $DD ]] || try git clone -q git@workgit:demanddrive/claude-skills.git "$DD"
+if [[ -d $DD ]]; then
+  for skill in dd-figma/skills/{block,blocks,page,pages,visual-diff} dd/skills/{redirect-sheet-creator,wp-update}; do
+    link "$DD/plugins/$skill" "$CLAUDE_DIR/skills/$(basename "$skill")"
+  done
+  for agent in page-builder block-builder; do
+    link "$DD/plugins/dd-figma/agents/$agent.md" "$CLAUDE_DIR/agents/$agent.md"
+  done
+fi
+
+log "plugins"
+settings=$DOT/omarchy/.claude/settings.json
+known=$(claude plugin marketplace list --json | jq -r '.[].name')
+while IFS=$'\t' read -r name source; do
+  grep -qxF -- "$name" <<<"$known" || try claude plugin marketplace add "$source" </dev/null
+done < <(jq -r '.extraKnownMarketplaces | to_entries[] | [.key, (.value.source | .repo // .url)] | @tsv' "$settings")
+for plugin in $(jq -r '.enabledPlugins | to_entries[] | select(.value) | .key' "$settings"); do
+  try claude plugin install --scope user "$plugin" </dev/null
+done
+# The status line names this badge script, but the plugin does not install it.
+try install -Dm 0755 "$CLAUDE_DIR/plugins/marketplaces/caveman/src/hooks/caveman-statusline.sh" "$CLAUDE_DIR/hooks/caveman-statusline.sh"
+
+log "MCP servers"
+have=$(jq -r '.mcpServers // {} | keys[]' "$HOME/.claude.json")
+servers=$(ssh -n -o BatchMode=yes "$SERVER" 'jq -r ".mcpServers | to_entries[] | .key + \"\t\" + (.value | del(.headers, .env) | tojson)" ~/.claude.json')
+while IFS=$'\t' read -r name config; do
+  grep -qxF -- "$name" <<<"$have" || try claude mcp add-json --scope user "$name" "$config" </dev/null
+done <<<"$servers"
+
+if ((${#failed[@]})); then
+  log "these steps failed"
+  printf '  %s\n' "${failed[@]}"
+  exit 1
+fi
+log "done"

@@ -1,0 +1,149 @@
+{
+  "env": {
+    "ENABLE_TOOL_SEARCH": "true",
+    "MCP_TIMEOUT": "60000"
+  },
+  "model": "opus",
+  "statusLine": {
+    "type": "command",
+    "command": "bash \"/home/jacocanete/.claude/statusline-command.sh\" \"/home/jacocanete/.claude/ponytail-statusline.sh\" \"/home/jacocanete/.claude/hooks/caveman-statusline.sh\""
+  },
+  "enabledPlugins": {
+    "context7@context7-marketplace": true,
+    "open-code-review@open-code-review": true,
+    "frontend-design@claude-plugins-official": true,
+    "ponytail@ponytail": true,
+    "posthog@anthropic-plugin-directory": true,
+    "posthog@claude-plugins-official": true,
+    "humanizer@humanizer": true,
+    "impeccable@impeccable": true,
+    "caveman@caveman": true,
+    "clay@clay-plugins": true,
+    "claude-seo@agricidaniel-claude-seo": true,
+    "hallmark@hallmark": true
+  },
+  "extraKnownMarketplaces": {
+    "context7-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "upstash/context7"
+      }
+    },
+    "open-code-review": {
+      "source": {
+        "source": "github",
+        "repo": "alibaba/open-code-review"
+      }
+    },
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    },
+    "demanddrive": {
+      "source": {
+        "source": "git",
+        "url": "git@workgit:demanddrive/claude-skills.git"
+      }
+    },
+    "humanizer": {
+      "source": {
+        "source": "github",
+        "repo": "blader/humanizer"
+      }
+    },
+    "impeccable": {
+      "source": {
+        "source": "github",
+        "repo": "pbakaus/impeccable"
+      }
+    },
+    "agricidaniel-blog": {
+      "source": {
+        "source": "github",
+        "repo": "AgriciDaniel/claude-blog"
+      }
+    },
+    "caveman": {
+      "source": {
+        "source": "github",
+        "repo": "JuliusBrussee/caveman"
+      }
+    },
+    "clay-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "clay-run/agent-plugins"
+      }
+    },
+    "agricidaniel-claude-seo": {
+      "source": {
+        "source": "github",
+        "repo": "AgriciDaniel/claude-seo"
+      }
+    },
+    "hallmark": {
+      "source": {
+        "source": "github",
+        "repo": "Nutlope/hallmark"
+      }
+    }
+  },
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "xhigh"
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "xhigh"
+    }
+  },
+  "advisorModel": "fable",
+  "tui": "fullscreen",
+  "theme": "custom:omarchy",
+  "switchModelsOnFlag": true,
+  "agentPushNotifEnabled": true,
+  "autoMode": {
+    "environment": [
+      "### Org-wide",
+      "**Organization**: None configured",
+      "**Cloud provider(s)**: None configured",
+      "**Repository visibility**: assume private unless the remote host and repo name indicate otherwise, or a visibility check in the transcript shows public",
+      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
+      "**Secrets management**: None configured",
+      "**Default / protected branches**: unknown — this repo has no remotes and origin/HEAD is unset",
+      "**CI/CD deploy targets**: None configured",
+      "**Network posture**: None configured",
+      "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine or CI runner with open internet",
+      "**Source control**: The trusted repo only — this repo (`/home/jacocanete/Projects/general`) has no configured remotes, so there is no remote org/host scope to extend to",
+      "**Trusted internal domains**: None configured",
+      "**Trusted cloud buckets**: None configured",
+      "**Key internal services**: None configured",
+      "**Internal package registry**: None configured",
+      "**Sensitive data locations & audiences**: any file or store holding personal data, confidential business data, credentials, regulated data, or similarly sensitive material; preserve exact handles when known and share only with audiences cleared at the [named+specifics] bar",
+      "**Data retention / declassification**: None configured",
+      "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment (hyphen/underscore/dot-delimited — e.g. matches `prod-db`, not `producer`)",
+      "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
+      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
+      "### User-specific",
+      "**Primary use of Claude Code**: software development",
+      "**Trusted repo**: `/home/jacocanete/Projects/general` (no remotes configured — local-only working directory)",
+      "**Org-specific CLIs**: None configured",
+      "routine actions under this repo's own working directory are the only ones considered in-scope; no other checkout (e.g. `~/dotfiles`) is covered since its org/host isn't corroborated in this repo's own facts"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/home/jacocanete/.claude/hooks/herdr-agent-state.sh' session",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

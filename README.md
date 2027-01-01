@@ -123,6 +123,11 @@ OpenCode, and the rest) to `~/.agents/AGENTS.md`, and the `omarchy` package poin
 that file at the shared `agents/.config/agents/AGENTS.md`. Omarchy's links stay its
 own, and `omarchy agent instructions` repairs them.
 
+Leave `claude` out too. `setup-claude` links its skills and installs the plugins,
+MCP servers, and tools `home-dev` has, without copying credentials. These machines use
+`omarchy/.claude/settings.json`, which is `home-dev`'s settings without the GitButler
+pane, so make settings changes in both files.
+
 `git` replaces Omarchy's `~/.config/git/config`. Copy the `personal.pub` and
 `work.pub` public keys into `~/.ssh`; 1Password's SSH agent holds the private
 keys. Add the `jacocanete.home-dev` widget to the bar in
