@@ -48,16 +48,43 @@ _clear() {
   if command -v tput >/dev/null 2>&1; then tput clear; else printf '\033[2J\033[3J\033[H'; fi
 }
 
+# _remote: true when the human's browser is on another machine than this shell.
+# A Herdr server can outlive the SSH login that started it, so a Linux pane
+# without a display counts too.
+_remote() {
+  [[ -n "${SSH_CONNECTION:-}" ]] && return 0
+  [[ "${HERDR_ENV:-}" == 1 && "$(uname)" == Linux && -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]
+}
+
+# _herdr_pane COMMAND runs the wizard in a new pane below this one and exits.
+# Returns when Herdr can't, so the wizard runs here instead.
+_herdr_pane() {
+  local pane
+  [[ "${HERDR_ENV:-}" == 1 && -n "${HERDR_PANE_ID:-}" ]] || return 0
+  command -v herdr >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
+  pane=$(herdr pane split --pane "$HERDR_PANE_ID" --direction down --ratio 0.4 --cwd "$PWD" --focus |
+    jq -er '.result.pane.pane_id') || return 0
+  # The pane closes when the wizard succeeds and stays open to show a failure.
+  if ! herdr pane run "$pane" "$1 && exit" >/dev/null; then
+    herdr pane close "$pane" >/dev/null 2>&1 || true
+    return 0
+  fi
+  printf '  %s↗%s The wizard is open in the pane below.\n' "$GREEN" "$RESET"
+  exit 0
+}
+
 # _own_window: on an Omarchy desktop, run the wizard in a floating window of its
-# own and leave this terminal free. WIZARD_INLINE=1 keeps it here instead.
+# own, or on a server inside Herdr in a pane of its own, and leave this terminal
+# free. WIZARD_INLINE=1 keeps it here instead.
 _own_window() {
   [[ -z "${WIZARD_WINDOW:-}" && -z "${WIZARD_INLINE:-}" ]] || return 0
-  [[ -n "${WAYLAND_DISPLAY:-}" && -z "${SSH_CONNECTION:-}" && -f "$0" ]] || return 0
+  [[ -f "$0" ]] || return 0
   local launcher=omarchy-launch-floating-terminal-with-presentation cmd
-  command -v "$launcher" >/dev/null 2>&1 || return 0
   # The window starts elsewhere with its own environment: pass on what matters.
   printf -v cmd '%q ' env -C "$PWD" WIZARD_WINDOW=1 ENV_FILE="$ENV_FILE" PATH="$PATH" \
     bash "$(realpath "$0")" "$@"
+  if _remote; then _herdr_pane "$cmd"; return 0; fi
+  [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v "$launcher" >/dev/null 2>&1 || return 0
   # finish shows its own closing line, so only a failure needs the launcher's.
   "$launcher" "$cmd && exit" >/dev/null 2>&1 </dev/null &
   disown
@@ -112,9 +139,14 @@ step() { printf '  %s•%s %s\n' "$BLUE" "$RESET" "$1"; }
 note() { printf '  %s%s%s\n' "$DIM" "$1" "$RESET"; }
 warn() { printf '  %s⚠ %s%s\n' "$YELLOW" "$1" "$RESET"; }
 
-# open_url URL opens it in the human's browser, cross-platform incl. WSL.
+# open_url URL opens it in the human's browser, cross-platform incl. WSL. From a
+# remote machine it shows the link: Herdr opens a Ctrl+click on the human's side.
 open_url() {
   local url="$1"
+  if _remote; then
+    printf '  %s↗ Ctrl+click to open%s %s\n' "$GREEN" "$RESET" "$url"
+    return 0
+  fi
   printf '  %s↗ opening%s %s\n' "$GREEN" "$RESET" "$url"
   { if   command -v wslview     >/dev/null 2>&1; then wslview "$url"
     elif command -v explorer.exe >/dev/null 2>&1; then explorer.exe "$url"

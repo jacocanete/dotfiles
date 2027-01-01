@@ -43,7 +43,7 @@ Hold the bar the template sets: open the URL before asking for its value, use `a
 - Trace it statically, since a real run blocks on human input: every value from step 1 is captured and lands where step 1 said, and every `set_secret` name exactly matches a `secrets.*` reference in CI.
 - Open it on the user's screen yourself, then say in a line or two what it will ask for:
   - Omarchy (desktop, ProBook): run the script; it opens its own window and returns at once.
-  - `home-dev`, inside Zellij: `zellij run --floating -- <script>`.
+  - `home-dev`, inside Herdr: run the script; it opens a pane below yours and returns at once. Links show up for the user to Ctrl+click, which opens them in the browser of the computer they are on.
   - Neither available: give the user the one command that starts it.
 - Once they finish, check the result yourself and delete an ephemeral wizard.
 - If it's a repeatable setup path, commit it and link it from the README so the next person runs the script instead of asking an AI.
