@@ -46,3 +46,12 @@ end
 hl.define_submap("kids", function()
   hl.bind("SUPER + CTRL + ALT + SHIFT + Q", hl.dsp.exec_cmd("~/.local/bin/kids-mode stop; hyprctl dispatch 'hl.dsp.submap(\"reset\")'"))
 end)
+
+-- A build guide over the game: show or hide it, or switch to another one.
+-- Only the gaming PC has the script.
+local game_guide = io.open(os.getenv("HOME") .. "/.local/bin/game-guide")
+if game_guide then
+  game_guide:close()
+  o.bind("SUPER + F1", "Show or hide the game guide", "~/.local/bin/game-guide")
+  o.bind("SUPER + SHIFT + F1", "Switch game guide", "~/.local/bin/game-guide pick")
+end
