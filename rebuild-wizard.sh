@@ -311,7 +311,7 @@ pause
 
 stage "Restore state from backup"
 say "Restores ~/Sites, ~/Projects, app state, secrets, and every Docker volume, then"
-say "starts 9router, Headroom and the backup timer."
+say "starts the diagnostics service and the backup timer."
 if confirm "Restore the latest snapshot now? It overwrites files in place."; then
   "$DOT/restore.sh"
 fi

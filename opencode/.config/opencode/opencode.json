@@ -44,11 +44,6 @@
         "type": "local",
         "command": ["npx", "-y", "@upstash/context7-mcp"],
         "disabled": false
-      },
-      "headroom": {
-        "type": "local",
-        "command": ["/home/jacocanete/.local/bin/headroom", "mcp", "serve"],
-        "disabled": false
       }
     }
   }

@@ -22,9 +22,7 @@ UV=0.12.19
 CLOUDFLARED=2026.9.3
 RESTIC=0.18.1
 CLAUDE=2.1.358
-HEADROOM=0.41.0
 NPM_GLOBALS=(
-  9router@0.5.123
   @alibaba-group/open-code-review@1.15.6
   @hubspot/cli@8.15.0
   @openai/codex@0.154.0
@@ -93,7 +91,6 @@ bunzip2 -c "$tmp/restic.bz2" > "$tmp/restic" && install -m 0755 "$tmp/restic" "$
 log "installer-managed tools"
 command -v uv >/dev/null && uv --version | grep -q "$UV" ||
   curl -LsSf "https://astral.sh/uv/$UV/install.sh" | env UV_NO_MODIFY_PATH=1 sh
-"$BIN/uv" tool install --force "headroom-ai==$HEADROOM"
 # ponytail: GitButler's installer has no version pin; it installs the current release.
 command -v but >/dev/null || curl -fsSL https://gitbutler.com/install.sh | sh
 [[ -x $BIN/claude ]] && "$BIN/claude" --version | grep -q "$CLAUDE" ||
@@ -109,7 +106,6 @@ export FNM_DIR
 "$FNM_DIR/fnm" default "$NODE"
 NODE_BIN=$FNM_DIR/node-versions/v$NODE/installation/bin
 PATH=$NODE_BIN:$PATH "$NODE_BIN/npm" install -g "${NPM_GLOBALS[@]}"
-ln -sfn "$HOME/.config/opencode/skills/9router-web-search/scripts/9r" "$BIN/9r"
 
 log "stow dotfiles"
 # Before oh-my-zsh: its installer writes a template ~/.zshrc when none exists, which stow would refuse.

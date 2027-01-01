@@ -1,16 +1,13 @@
 {
-  "provider": "9Router",
+  "provider": "custom",
   "model": "gpt-5.6-sol",
   "custom_providers": {
-    "9Router": {
-      "api_key": "REPLACE_WITH_9ROUTER_API_KEY",
-      "url": "https://9router.jacocanete.dev/v1",
+    "custom": {
+      "api_key": "REPLACE_WITH_API_KEY",
+      "url": "https://llm.example.com/v1",
       "protocol": "openai",
       "model": "gpt-5.6-sol",
-      "models": ["gpt-5.6-sol"],
-      "extra_headers": {
-        "X-9Router-Token-Saver": "off"
-      }
+      "models": ["gpt-5.6-sol"]
     }
   },
   "llm": {}
