@@ -43,7 +43,7 @@ cannot regenerate: all of `$HOME` minus the caches and toolchains listed in
 DDEV mkcert CA). Docker volumes are not backed up.
 `~/Projects`, `~/Sites`, and site databases are not backed up: push
 repositories to their remotes, and re-clone or re-pull sites after a rebuild.
-Hand-made secrets also live off-box as Bitwarden secure notes, one per file,
+Hand-made secrets also live off-box as 1Password Documents, one per file,
 listed in `secrets.list`: `home-dev restic` (repository
 URL, B2 key, restic password) plus the Coolify MCP, Figma, OCR and
 Firecrawl keys. Run `~/dotfiles/save-secrets-wizard.sh` after adding or rotating
@@ -59,7 +59,7 @@ sudo apt-get update && sudo apt-get install -y git jq stow curl
 git clone https://github.com/jacocanete/dotfiles ~/dotfiles
 ~/dotfiles/bootstrap.sh      # toolchain at pinned versions, then stow
 # log out and back in (docker group, zsh)
-~/dotfiles/rebuild-wizard.sh # ZeroTier, UFW, SSH keys, Bitwarden, restore
+~/dotfiles/rebuild-wizard.sh # ZeroTier, UFW, SSH keys, 1Password, restore
 ```
 
 `bootstrap.sh` installs the third-party apt repositories tracked under

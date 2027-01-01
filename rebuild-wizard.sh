@@ -189,7 +189,9 @@ TOTAL_STAGES=9
 DOT=$(cd "$(dirname "$0")" && pwd)
 ZT_NETWORK=b6ad79b0c8703cd4
 ENV_FILE="$HOME/.config/restic/env"
-BW_SERVER=https://vault.jacocanete.dev
+# shellcheck source=op-secrets.sh
+. "$DOT/op-secrets.sh"
+trap 'op_lock || true' EXIT
 export PATH="$HOME/.local/bin:$HOME/.local/share/fnm/node-versions/v24.0.1/installation/bin:$PATH"
 
 banner "Rebuild home-dev from dotfiles + backup"
@@ -285,26 +287,21 @@ note "$(cat ~/.ssh/dogtoothtactical-wpengine-ed25519.pub)"
 note "New signers were appended to ~/dotfiles/git/.config/git/allowed_signers: commit that."
 pause
 
-stage "Bitwarden: fetch credentials"
-say "Log in to Bitwarden in this terminal (email, master password, 2FA)."
-# Self-hosted vault; bw only lets the server change while logged out.
-[[ $(bw config server) == "$BW_SERVER" ]] || { bw logout >/dev/null 2>&1 || true; bw config server "$BW_SERVER" >/dev/null; }
-if bw login --check >/dev/null 2>&1; then BW_SESSION=$(bw unlock --raw); else BW_SESSION=$(bw login --raw); fi
-export BW_SESSION
-bw sync >/dev/null
-while IFS=$'\t' read -r note path <&3; do
-  [[ -z $note || $note == \#* ]] && continue
+stage "1Password: fetch credentials"
+op_unlock
+while IFS=$'\t' read -r title path <&3; do
+  [[ -z $title || $title == \#* ]] && continue
   mkdir -p "$(dirname "$HOME/$path")"
-  if (umask 077; bw get notes "$note" > "$HOME/$path.bw") 2>/dev/null; then
-    mv "$HOME/$path.bw" "$HOME/$path"
+  if op_fetch "$title" "$HOME/$path.op"; then
+    mv "$HOME/$path.op" "$HOME/$path"
     say "${GREEN}✓${RESET} ~/$path"
   else
-    rm -f "$HOME/$path.bw"
-    warn "no '$note' note in Bitwarden; ~/$path comes back from the backup instead"
+    rm -f "$HOME/$path.op"
+    warn "couldn't get '$title' from 1Password; ~/$path comes back from the backup instead"
   fi
 done 3< "$DOT/secrets.list"
-bw lock >/dev/null
-grep -q '^RESTIC_REPOSITORY=' "$ENV_FILE" || { warn "the 'home-dev restic' note lacks RESTIC_REPOSITORY; fix it in Bitwarden and re-run"; exit 1; }
+op_lock
+grep -q '^RESTIC_REPOSITORY=' "$ENV_FILE" || { warn "'home-dev restic' is missing or lacks RESTIC_REPOSITORY; fix it in 1Password and re-run"; exit 1; }
 claude mcp get coolify >/dev/null 2>&1 || claude mcp add-json coolify -s user \
   "{\"type\":\"http\",\"url\":\"https://coolify.jacocanete.dev/mcp\",\"headersHelper\":\"$HOME/.config/coolify-mcp/headers.sh\"}"
 pause

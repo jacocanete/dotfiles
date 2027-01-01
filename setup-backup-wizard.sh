@@ -187,13 +187,14 @@ finish() {
 
 TOTAL_STAGES=5
 ENV_FILE="$HOME/.config/restic/env"
-BW_SERVER=https://vault.jacocanete.dev
-NPM="$HOME/.local/share/fnm/node-versions/v24.0.1/installation/bin/npm"
+# shellcheck source=op-secrets.sh
+. "$(cd "$(dirname "$0")" && pwd)/op-secrets.sh"
+trap 'op_lock || true' EXIT
 export PATH="$HOME/.local/bin:$HOME/.local/share/fnm/node-versions/v24.0.1/installation/bin:$PATH"
 mkdir -p "$(dirname "$ENV_FILE")"
 touch "$ENV_FILE" && chmod 600 "$ENV_FILE"
 
-banner "home-dev backups: Backblaze B2 + restic + Bitwarden"
+banner "home-dev backups: Backblaze B2 + restic + 1Password"
 
 stage "Backblaze: create the bucket"
 open_url "https://secure.backblaze.com/b2_buckets.htm"
@@ -229,36 +230,18 @@ else
   say "Keeping the existing repository password."
 fi
 write_env RESTIC_PASSWORD "$RESTIC_PASSWORD"
-warn "Lose this password and every backup is unreadable. The next stage stores it in Bitwarden."
+warn "Lose this password and every backup is unreadable. The next stage stores it in 1Password."
 pause
 
-stage "Bitwarden: store the restic credentials"
-command -v bw >/dev/null || "$NPM" install -g @bitwarden/cli@2026.6.0 >/dev/null
-say "Log in to Bitwarden in this terminal (email, master password, 2FA)."
-# Self-hosted vault; bw only lets the server change while logged out.
-[[ $(bw config server) == "$BW_SERVER" ]] || { bw logout >/dev/null 2>&1 || true; bw config server "$BW_SERVER" >/dev/null; }
-if bw login --check >/dev/null 2>&1; then BW_SESSION=$(bw unlock --raw); else BW_SESSION=$(bw login --raw); fi
-export BW_SESSION
-bw sync >/dev/null
-if bw get item "home-dev restic" >/dev/null 2>&1; then
-  id=$(bw get item "home-dev restic" | jq -r .id)
-  if [[ $(bw get notes "$id") == "$(cat "$ENV_FILE")" ]]; then
-    say "Bitwarden already holds these exact credentials."
-  elif confirm "A different 'home-dev restic' note exists. Replace it with this env file?"; then
-    bw get item "$id" | jq --rawfile n "$ENV_FILE" '.notes = $n' | bw encode | bw edit item "$id" >/dev/null
-  else
-    # Backups made with credentials Bitwarden does not hold could never be restored.
-    bw lock >/dev/null
-    warn "Stopping: Bitwarden must hold the credentials the backups use."
-    exit 1
-  fi
-else
-  bw get template item | jq --rawfile n "$ENV_FILE" \
-    '.type = 2 | .secureNote = {type: 0} | .name = "home-dev restic" | .notes = $n' |
-    bw encode | bw create item >/dev/null
+stage "1Password: store the restic credentials"
+op_unlock
+# Backups made with credentials 1Password does not hold could never be restored.
+if ! op_save "home-dev restic" "$ENV_FILE"; then
+  warn "Stopping: 1Password must hold the credentials the backups use."
+  exit 1
 fi
-bw lock >/dev/null
-say "Saved as secure note 'home-dev restic'. The rebuild wizard reads it back from there."
+op_lock
+say "Saved as 'home-dev restic'. The rebuild wizard reads it back from there."
 pause
 
 stage "Initialize the repository and start backups"

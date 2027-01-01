@@ -27,7 +27,6 @@ NPM_GLOBALS=(
   @hubspot/cli@8.15.0
   @openai/codex@0.154.0
   @opencode/cli@2.0.22
-  @bitwarden/cli@2026.6.0 # matches Vaultwarden's API; newer CLIs call endpoints it lacks
   agent-browser@0.36.0
   cf@1.0.0-beta.18
   firecrawl-cli@1.24.6
@@ -53,7 +52,7 @@ fetch() { curl -fL --retry 3 -o "$2" "$1"; }
 log "apt repositories and packages"
 sudo install -d -m 0755 /etc/apt/keyrings
 sudo install -m 0644 "$APT_SRC"/ddev.asc "$APT_SRC"/docker.asc /etc/apt/keyrings/
-sudo install -m 0644 "$APT_SRC"/yazi-keyring.gpg "$APT_SRC"/zerotier-debian-package-key.gpg /usr/share/keyrings/
+sudo install -m 0644 "$APT_SRC"/yazi-keyring.gpg "$APT_SRC"/zerotier-debian-package-key.gpg "$APT_SRC"/1password-archive-keyring.gpg /usr/share/keyrings/
 sudo install -m 0644 "$APT_SRC"/*.sources "$APT_SRC"/*.list /etc/apt/sources.list.d/
 sudo apt-get update
 # The bootloader and kernel belong to the VM image, so the package list leaves them out.
