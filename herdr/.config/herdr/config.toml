@@ -98,6 +98,9 @@ tab_bar_right = [{ type = "zoom" }, { type = "hostname" }]
 # and it resolves on the server so remote sessions name the remote host.
 window_title = "{hostname}: {workspace}"
 
+# Tell blocked, working and done agents apart by shape, not only color
+status_indicators = "symbols"
+
 [update]
 # bootstrap.sh pins the version, so Herdr's own update prompt stays off.
 version_check = false
