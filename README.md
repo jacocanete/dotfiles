@@ -45,7 +45,7 @@ package-name/
 | agents | Shared global `AGENTS.md` for every coding agent, imported by `~/.claude/CLAUDE.md` and loaded by OpenCode through `instructions` |
 | claude | Claude Code settings, status line, skills shared with OpenCode (which also reads `~/.claude/skills`), and the Coolify MCP headers helper |
 | opencode | OpenCode configuration, OpenCode-only rules, skills, commands, plugins, and `home-dev` Web service |
-| services | `home-dev` user units (9Router, Headroom, diagnostics) and the File Browser stack |
+| services | `home-dev` user units (diagnostics) and the File Browser stack |
 | backup | Nightly restic backup of `home-dev` state to Backblaze B2 |
 
 ## Rebuild `home-dev` from scratch
@@ -56,11 +56,10 @@ cannot regenerate: all of `$HOME` minus the caches and toolchains listed in
 DDEV mkcert CA), plus the File Browser Docker volume and the retired Hindsight one.
 `~/Projects`, `~/Sites`, and site databases are not backed up: push
 repositories to their remotes, and re-clone or re-pull sites after a rebuild.
-The Traefik routes for 9router, File Browser and the web UIs are
-tracked in the `ddev` package. Hand-made secrets also live off-box as Bitwarden
+The Traefik route for File Browser is tracked in the `ddev` package. Hand-made secrets also live off-box as Bitwarden
 secure notes, one per file, listed in `secrets.list`: `home-dev restic` (repository
-URL, B2 key, restic password) plus the Coolify MCP, Figma, OCR, 9Router
-and Firecrawl keys. Run `~/dotfiles/save-secrets-wizard.sh` after adding or rotating
+URL, B2 key, restic password) plus the Coolify MCP, Figma, OCR and
+Firecrawl keys. Run `~/dotfiles/save-secrets-wizard.sh` after adding or rotating
 one; the rebuild wizard writes them back before the restore.
 
 SSH keys, the VM's host keys, and the ZeroTier identity are never backed up. A
@@ -362,24 +361,10 @@ with the tracked symlinks:
 stow --no-folding --restow --dir="$HOME/dotfiles" --target="$HOME" opencode
 ```
 
-The `9router-web-search` and `9router-web-fetch` skills call a `9r` wrapper that
-reads its endpoint and key from the environment. Point `~/.zshenv` at the
-instance, since OpenCode runs tools in non-interactive shells that never read
-`~/.zshrc`, and keep the file owner-only and untracked:
-
-```bash
-cat > "$HOME/.zshenv" <<'SH'
-export NINEROUTER_URL="https://9router.example.com"
-export NINEROUTER_KEY="..."
-SH
-chmod 600 "$HOME/.zshenv"
-ln -sf "$HOME/.config/opencode/skills/9router-web-search/scripts/9r" "$HOME/.local/bin/9r"
-```
-
 The `opencode` package also auto-discovers the local OpenCodeReview plugin. Stow
 deploys only `~/.opencodereview/config.example.json`; it never replaces the
 machine-local `config.json`. Create the credential file only when it is absent,
-then replace the placeholder with the 9Router API key:
+then replace the placeholder with your provider's URL, model and API key:
 
 ```bash
 test -e "$HOME/.opencodereview/config.json" || \
@@ -389,37 +374,13 @@ test -e "$HOME/.opencodereview/config.json" || \
 ```
 
 The template explicitly excludes the installed `providers.openai` credential
-entry and all live keys. It configures the custom 9Router OpenAI-compatible
-provider with `X-9Router-Token-Saver` set to `off`.
+entry and all live keys. It describes one custom OpenAI-compatible provider.
 
 Quit and restart OpenCode after installation, then verify the merged configuration:
 
 ```bash
 opencode debug config
 ```
-
-### Rotating the 9Router API key
-
-One key authenticates OpenCode's model calls and the `9r` web search and fetch
-wrapper. It is stored in two machine-local files, neither of them tracked, so
-both copies have to be replaced together.
-
-1. In the 9Router dashboard, issue a new key and delete the old one.
-2. Set `NINEROUTER_KEY` in `~/.zshenv`.
-3. Update OpenCode's own credential store with `opencode auth login`, then
-   choose 9Router.
-4. Quit and restart OpenCode.
-
-Verify that the new key is accepted and the old one is not:
-
-```bash
-curl -s -o /dev/null -w '%{http_code}\n' "$NINEROUTER_URL/v1/models" \
-  -H "Authorization: Bearer $NINEROUTER_KEY"          # expect 200
-curl -s -o /dev/null -w '%{http_code}\n' "$NINEROUTER_URL/v1/models" \
-  -H "Authorization: Bearer <old-key>"                # expect 401
-```
-
-Issuing a new key does not revoke the old one. Check for the 401 explicitly.
 
 ### GitHub identities in `home-dev`
 

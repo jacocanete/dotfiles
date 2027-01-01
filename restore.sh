@@ -9,7 +9,7 @@ set -a
 set +a
 export PATH=$HOME/.local/bin:$PATH
 
-UNITS=(9router headroom-default home-dev-diagnostics home-dev-backup.timer)
+UNITS=(home-dev-diagnostics home-dev-backup.timer)
 
 echo "==> stop services so they cannot write over restored state"
 systemctl --user stop "${UNITS[@]}" opendesign 2>/dev/null || true
