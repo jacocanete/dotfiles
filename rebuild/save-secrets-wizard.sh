@@ -460,10 +460,10 @@ fi
 # ──────────────────────────────────────────────────────────────────────────
 
 TOTAL_STAGES=2
-DOT=$(cd "$(dirname "$0")" && pwd)
+DOT=$(cd "$(dirname "$0")/.." && pwd)
 HOST=home-server-dev
 # shellcheck source=op-secrets.sh
-. "$DOT/op-secrets.sh"
+. "$DOT/rebuild/op-secrets.sh"
 
 COPIES=$(mktemp -d)
 trap 'op_lock || true; rm -rf "$COPIES"' EXIT
@@ -512,7 +512,7 @@ while IFS=$'\t' read -r title path <&3; do
     2) SKIPPED+=("$title (kept the version in 1Password)"); _record "kept the 1Password version: $title" ;;
     *) warn "$title: not saved"; _record "not saved: $title"; failed=1 ;;
   esac
-done 3<"$DOT/secrets.list"
+done 3<"$DOT/rebuild/secrets.list"
 pause
 if (( failed )); then exit 1; fi
 

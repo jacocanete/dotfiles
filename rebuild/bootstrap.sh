@@ -3,7 +3,7 @@
 # dotfiles. Safe to re-run. State and secrets come back later via restore.sh.
 set -euo pipefail
 
-DOT=$(cd "$(dirname "$0")" && pwd)
+DOT=$(cd "$(dirname "$0")/.." && pwd)
 APT_SRC=$DOT/home-dev/.local/share/home-dev/apt
 BIN=$HOME/.local/bin
 OPT=$HOME/.local/opt
@@ -54,7 +54,7 @@ sudo install -m 0644 "$APT_SRC"/yazi-keyring.gpg "$APT_SRC"/zerotier-debian-pack
 sudo install -m 0644 "$APT_SRC"/*.sources "$APT_SRC"/*.list /etc/apt/sources.list.d/
 sudo apt-get update
 # The bootloader and kernel belong to the VM image, so the package list leaves them out.
-xargs -a "$DOT/packages-home-dev.txt" sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y
+xargs -a "$DOT/rebuild/packages-home-dev.txt" sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y yazi
 sudo usermod -aG docker "$USER"
 sudo loginctl enable-linger "$USER"
@@ -124,5 +124,5 @@ done
 log "done"
 cat <<EOF
 Toolchain and dotfiles are in place. Log out and back in for the docker group
-and zsh. Then run:  $DOT/rebuild-wizard.sh
+and zsh. Then run:  $DOT/rebuild/rebuild-wizard.sh
 EOF

@@ -186,11 +186,11 @@ finish() {
 
 
 TOTAL_STAGES=9
-DOT=$(cd "$(dirname "$0")" && pwd)
+DOT=$(cd "$(dirname "$0")/.." && pwd)
 ZT_NETWORK=b6ad79b0c8703cd4
 ENV_FILE="$HOME/.config/restic/env"
 # shellcheck source=op-secrets.sh
-. "$DOT/op-secrets.sh"
+. "$DOT/rebuild/op-secrets.sh"
 trap 'op_lock || true' EXIT
 export PATH="$HOME/.local/bin:$HOME/.local/share/fnm/node-versions/v24.0.1/installation/bin:$PATH"
 
@@ -217,7 +217,7 @@ say "Online on $ZT_IFACE."
 pause
 
 stage "Firewall: UFW and the DDEV router reconciler"
-say "Applies the README's UFW policy on $ZT_IFACE. A mistake here can cut off SSH;"
+say "Applies the UFW policy in docs/network.md on $ZT_IFACE. A mistake here can cut off SSH;"
 say "recovery is 'ssh home-server-dev-recovery' then 'sudo ufw disable'."
 if confirm "Apply the firewall now?"; then
   sudo ufw default deny incoming
@@ -299,7 +299,7 @@ while IFS=$'\t' read -r title path <&3; do
     rm -f "$HOME/$path.op"
     warn "couldn't get '$title' from 1Password; ~/$path comes back from the backup instead"
   fi
-done 3< "$DOT/secrets.list"
+done 3< "$DOT/rebuild/secrets.list"
 op_lock
 grep -q '^RESTIC_REPOSITORY=' "$ENV_FILE" || { warn "'home-dev restic' is missing or lacks RESTIC_REPOSITORY; fix it in 1Password and re-run"; exit 1; }
 claude mcp get coolify >/dev/null 2>&1 || claude mcp add-json coolify -s user \
@@ -310,7 +310,7 @@ stage "Restore state from backup"
 say "Restores ~/Sites, ~/Projects, app state and secrets, then"
 say "starts the diagnostics service and the backup timer."
 if confirm "Restore the latest snapshot now? It overwrites files in place."; then
-  "$DOT/restore.sh"
+  "$DOT/rebuild/restore.sh"
 fi
 pause
 
@@ -326,7 +326,7 @@ stage "Clients: the VM's SSH host key changed"
 say "Host keys are new (private keys are never restored). New fingerprints:"
 for k in /etc/ssh/ssh_host_ed25519_key.pub /etc/ssh/ssh_host_ecdsa_key.pub; do note "$(ssh-keygen -lf "$k")"; done
 step "On the desktop, ProBook and phone (Termius): forget the old key, e.g. ssh-keygen -R 10.121.16.20"
-step "Update the two fingerprints in ~/dotfiles/README.md (Development VM network) and commit."
+step "Update the two fingerprints in ~/dotfiles/docs/network.md and commit."
 note "The DDEV CA and ZeroTier address are unchanged, so clients need nothing else."
 pause
 

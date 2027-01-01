@@ -3,7 +3,7 @@
 # bootstrap.sh already built, then start the services. Run as the same user.
 set -euo pipefail
 
-DOT=$(cd "$(dirname "$0")" && pwd)
+DOT=$(cd "$(dirname "$0")/.." && pwd)
 set -a
 . "$HOME/.config/restic/env"
 set +a
