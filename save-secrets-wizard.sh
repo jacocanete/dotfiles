@@ -19,6 +19,19 @@ else
   BOLD=""; DIM=""; RESET=""; BLUE=""; GREEN=""; YELLOW=""; RED=""
 fi
 
+# gum draws nicer prompts where it's installed; everything works without it.
+# On Omarchy it takes the current theme's colors.
+GUM=""
+if [[ -t 0 && -t 1 ]] && command -v gum >/dev/null 2>&1; then
+  GUM=1
+  # shellcheck disable=SC1090
+  if command -v omarchy-restart-gum >/dev/null 2>&1; then source "$(command -v omarchy-restart-gum)" || true; fi
+  # Line gum up with the two-space margin of everything else. confirm already
+  # indents itself by one, except for its key hints, so those are left out.
+  export GUM_CONFIRM_PADDING="0 1" GUM_CONFIRM_SHOW_HELP=false
+  export GUM_CHOOSE_PADDING="0 2" GUM_INPUT_PADDING="0 2" GUM_SPIN_PADDING="0 2"
+fi
+
 # Author sets this at the top of the stages section.
 TOTAL_STAGES=0
 
@@ -28,6 +41,18 @@ WRITTEN_ENV=()    # KEYs written to ENV_FILE this run
 WRITTEN_SECRET=() # secret NAMEs set this run
 SKIPPED=()        # things we couldn't do (e.g. gh missing)
 
+# Where a waiting launcher reads this run's result; empty when nobody waits.
+# Not exported, so a wizard started from this one can't report in its place.
+WIZARD_RESULT="${WIZARD_RESULT:-}"
+export -n WIZARD_RESULT
+
+# _record "line" adds to the result. Written as it happens, so it survives a
+# killed window, and never fails: the launcher may be gone. No secret values.
+_record() {
+  [[ -n "$WIZARD_RESULT" ]] || return 0
+  { printf '  %s\n' "$1" >>"$WIZARD_RESULT/log"; } 2>/dev/null || true
+}
+
 # _clear wipes the terminal so only the current step is on screen. No-op when
 # output isn't a terminal, so piped logs stay readable.
 _clear() {
@@ -35,12 +60,121 @@ _clear() {
   if command -v tput >/dev/null 2>&1; then tput clear; else printf '\033[2J\033[3J\033[H'; fi
 }
 
+# _remote: true when the human's browser is on another machine than this shell.
+# A Herdr server can outlive the SSH login that started it, so a Linux pane
+# without a display counts too.
+_remote() {
+  [[ -n "${SSH_CONNECTION:-}" ]] && return 0
+  [[ "${HERDR_ENV:-}" == 1 && "$(uname)" == Linux && -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]
+}
+
+# _opened "where" ends the launcher: at once, or with WIZARD_WAIT=1 when the
+# wizard ends, printing its result and exiting with its status.
+_opened() {
+  local pid="" code="" tries=0
+  printf '  %s↗%s The wizard is open in %s.\n' "$GREEN" "$RESET" "$1"
+  [[ -n "$WIZARD_RESULT" ]] || exit 0
+
+  until [[ -s "$WIZARD_RESULT/pid" ]]; do
+    if (( ++tries > 60 )); then
+      printf '\nWizard result: never started (no window after 30 seconds)\n'
+      exit 1
+    fi
+    sleep 0.5
+  done
+  read -r pid <"$WIZARD_RESULT/pid"
+  # The process check catches a window that was closed or killed.
+  until [[ -e "$WIZARD_RESULT/finished" || -s "$WIZARD_RESULT/exit" ]] || ! kill -0 "$pid" 2>/dev/null; do
+    sleep 0.5
+  done
+
+  if [[ -e "$WIZARD_RESULT/finished" ]]; then
+    code=0
+    printf '\nWizard result: finished\n'
+  else
+    [[ ! -s "$WIZARD_RESULT/exit" ]] || read -r code <"$WIZARD_RESULT/exit"
+    case "$code" in
+      130)    printf '\nWizard result: cancelled (Ctrl-C)\n' ;;
+      ""|129) code=129; printf '\nWizard result: cancelled (window closed)\n' ;;
+      0)      code=1; printf '\nWizard result: ended early, without reaching finish\n' ;;
+      *)      printf '\nWizard result: failed (exit %s)\n' "$code" ;;
+    esac
+  fi
+  [[ ! -f "$WIZARD_RESULT/log" ]] || cat "$WIZARD_RESULT/log"
+  exit "$code"
+}
+
+# _herdr_pane COMMAND runs the wizard in a new pane below this one and exits.
+# Returns when Herdr can't, so the wizard runs here instead.
+_herdr_pane() {
+  local pane
+  [[ "${HERDR_ENV:-}" == 1 && -n "${HERDR_PANE_ID:-}" ]] || return 0
+  command -v herdr >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
+  pane=$(herdr pane split --pane "$HERDR_PANE_ID" --direction down --ratio 0.4 --cwd "$PWD" --focus |
+    jq -er '.result.pane.pane_id') || return 0
+  # The pane closes when the wizard succeeds and stays open to show a failure.
+  if ! herdr pane run "$pane" "$1 && exit" >/dev/null; then
+    herdr pane close "$pane" >/dev/null 2>&1 || true
+    return 0
+  fi
+  _opened "the pane below"
+}
+
+# _own_window: on an Omarchy desktop, run the wizard in a floating window of its
+# own, or on a server inside Herdr in a pane of its own, and leave this terminal
+# free. WIZARD_INLINE=1 keeps it here instead. WIZARD_WAIT=1 makes this terminal
+# wait for the result, so an agent can run it in the background and be woken.
+_own_window() {
+  [[ -z "${WIZARD_WINDOW:-}" && -z "${WIZARD_INLINE:-}" ]] || return 0
+  [[ -f "$0" ]] || return 0
+  local launcher=omarchy-launch-floating-terminal-with-presentation cmd runner
+  runner='exec bash "$@"'
+  if [[ -n "${WIZARD_WAIT:-}" ]]; then
+    WIZARD_RESULT=$(mktemp -d)
+    trap 'rm -rf -- "$WIZARD_RESULT"' EXIT
+    # Notes the exit status from outside, so a trap in the stages can't lose it.
+    # Without the folder the launcher has given up, so a late window stops here.
+    # shellcheck disable=SC2016
+    runner='echo $$ >"$WIZARD_RESULT/pid" || exit 1; trap : INT; bash "$@"; code=$?; '
+    # shellcheck disable=SC2016
+    runner+='{ echo "$code" >"$WIZARD_RESULT/exit"; } 2>/dev/null; exit "$code"'
+  fi
+  # The window starts elsewhere with its own environment: pass on what matters.
+  printf -v cmd '%q ' env -C "$PWD" WIZARD_WINDOW=1 WIZARD_RESULT="$WIZARD_RESULT" \
+    ENV_FILE="$ENV_FILE" PATH="$PATH" bash -c "$runner" wizard "$(realpath "$0")" "$@"
+  if _remote; then _herdr_pane "$cmd"; return 0; fi
+  [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v "$launcher" >/dev/null 2>&1 || return 0
+  # finish shows its own closing line, so only a failure needs the launcher's.
+  "$launcher" "$cmd && exit" >/dev/null 2>&1 </dev/null &
+  disown
+  _opened "its own window"
+}
+
+# _logo clears the screen, with Omarchy's logo on top in a window of its own.
+_logo() {
+  _clear
+  local logo="${OMARCHY_PATH:-/usr/share/omarchy}/logo.txt"
+  if [[ -n "${WIZARD_WINDOW:-}" && -f "$logo" ]]; then
+    printf '%s\n' "$GREEN"
+    sed 's/^/  /' "$logo"
+    printf '%s\n' "$RESET"
+  fi
+}
+
+# _dots shows progress: one dot per stage, filled up to the current one.
+_dots() {
+  local i
+  for (( i = 1; i <= TOTAL_STAGES; i++ )); do
+    if (( i <= _STAGE_INDEX )); then printf '%s●%s ' "$BLUE" "$RESET"; else printf '%s○%s ' "$DIM" "$RESET"; fi
+  done
+}
+
 # banner "Title" shows the opening frame: what this wizard does.
 banner() {
-  _clear
-  printf '\n%s%s  %s%s\n' "$BOLD" "$BLUE" "$1" "$RESET"
-  printf '%s  %s stages%s\n\n' "$DIM" "$TOTAL_STAGES" "$RESET"
-  printf '%s  You drive the browser; this wizard tells you exactly what to do and\n' "$DIM"
+  _logo
+  printf '\n  %s%s%s%s\n' "$BOLD" "$BLUE" "$1" "$RESET"
+  printf '  %s%s stages%s\n\n' "$DIM" "$TOTAL_STAGES" "$RESET"
+  printf '  %sYou drive the browser; this wizard tells you exactly what to do and\n' "$DIM"
   printf '  captures the values you copy back. Stop any time with Ctrl-C and re-run\n'
   printf '  later, since it remembers values already saved.%s\n' "$RESET"
   pause "Ready to start?"
@@ -51,8 +185,10 @@ banner() {
 stage() {
   _clear
   _STAGE_INDEX=$((_STAGE_INDEX + 1))
-  printf '\n%s%s▸ Stage %s/%s · %s%s\n' \
-    "$BOLD" "$BLUE" "$_STAGE_INDEX" "$TOTAL_STAGES" "$1" "$RESET"
+  _record "stage $_STAGE_INDEX of $TOTAL_STAGES: $1"
+  printf '\n  '; _dots
+  printf '%sStage %s of %s%s\n' "$DIM" "$_STAGE_INDEX" "$TOTAL_STAGES" "$RESET"
+  printf '\n  %s%s%s%s\n\n' "$BOLD" "$BLUE" "$1" "$RESET"
 }
 
 # say "..." prints a plain instruction line.
@@ -62,9 +198,14 @@ step() { printf '  %s•%s %s\n' "$BLUE" "$RESET" "$1"; }
 note() { printf '  %s%s%s\n' "$DIM" "$1" "$RESET"; }
 warn() { printf '  %s⚠ %s%s\n' "$YELLOW" "$1" "$RESET"; }
 
-# open_url URL opens it in the human's browser, cross-platform incl. WSL.
+# open_url URL opens it in the human's browser, cross-platform incl. WSL. From a
+# remote machine it shows the link: Herdr opens a Ctrl+click on the human's side.
 open_url() {
   local url="$1"
+  if _remote; then
+    printf '  %s↗ Ctrl+click to open%s %s\n' "$GREEN" "$RESET" "$url"
+    return 0
+  fi
   printf '  %s↗ opening%s %s\n' "$GREEN" "$RESET" "$url"
   { if   command -v wslview     >/dev/null 2>&1; then wslview "$url"
     elif command -v explorer.exe >/dev/null 2>&1; then explorer.exe "$url"
@@ -76,16 +217,80 @@ open_url() {
 
 # pause "msg" waits for the human to confirm they've done the manual part.
 pause() {
+  local rc
+  if [[ -n "$GUM" ]]; then
+    printf '\n'
+    while true; do
+      rc=0
+      gum confirm "${1:-Done with this step?}" --affirmative "Continue" --negative "" || rc=$?
+      # Esc and n land here as 1; there is nothing to say no to, so ask again.
+      if (( rc == 130 )); then exit 130; elif (( rc != 1 )); then return 0; fi
+    done
+  fi
   printf '  %s%s%s ' "$DIM" "${1:-Press Enter to continue}" "$RESET"
   read -r _ || true
 }
 
 # confirm "question" is a y/N gate; returns success on yes.
 confirm() {
-  local reply=""
-  printf '  %s? %s [y/N] ' "$YELLOW" "$1"
-  read -r reply || true
-  [[ "$reply" =~ ^[Yy] ]]
+  local reply="" rc=0
+  if [[ -n "$GUM" ]]; then
+    printf '\n'
+    gum confirm "$1" --default=false || rc=$?
+    if (( rc == 130 )); then exit 130; fi
+  else
+    printf '  %s? %s [y/N] ' "$YELLOW" "$1$RESET"
+    read -r reply || true
+    [[ "$reply" =~ ^[Yy] ]] || rc=1
+  fi
+  if (( rc == 0 )); then _record "confirmed: $1"; else _record "declined: $1"; fi
+  return "$rc"
+}
+
+# choose KEY "Prompt" OPTION... lets the human pick one option into $KEY.
+choose() {
+  local key="$1" prompt="$2" picked="" i rc=0; shift 2
+  if [[ -n "$GUM" ]]; then
+    while [[ -z "$picked" ]]; do
+      rc=0
+      picked=$(gum choose --header "$prompt" "$@") || rc=$?
+      if (( rc == 130 )); then exit 130; fi
+    done
+  else
+    printf '  %s%s%s\n' "$BOLD" "$prompt" "$RESET"
+    for (( i = 1; i <= $#; i++ )); do printf '    %s) %s\n' "$i" "${!i}"; done
+    while [[ -z "$picked" ]]; do
+      printf '  Number: '
+      read -r i || exit 1
+      if [[ "$i" =~ ^[0-9]{1,3}$ ]] && (( 10#$i >= 1 && 10#$i <= $# )); then i=$((10#$i)); picked="${!i}"; fi
+    done
+  fi
+  printf '  %s✓%s %s %s%s%s\n' "$GREEN" "$RESET" "$prompt" "$BOLD" "$picked" "$RESET"
+  printf -v "$key" '%s' "$picked"
+  _record "answer $key: $picked"
+}
+
+# spin "Message" COMMAND... runs a slow command behind a spinner. Its output is
+# shown only if it fails, and it can't ask anything.
+spin() {
+  local title="$1" out rc=0; shift
+  out=$(mktemp)
+  if [[ -n "$GUM" && "$(type -t "$1")" == file ]]; then
+    # shellcheck disable=SC2016
+    gum spin --title "$title" -- bash -c 'out=$1; shift; "$@" >"$out" 2>&1' _ "$out" "$@" || rc=$?
+  else
+    printf '  %s… %s%s\n' "$DIM" "$title" "$RESET"
+    "$@" >"$out" 2>&1 </dev/null || rc=$?
+  fi
+  if (( rc == 0 )); then
+    printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$title"
+  else
+    printf '  %s✗ %s%s\n' "$RED" "$title" "$RESET"
+    _record "command failed (exit $rc): $title"
+    sed 's/^/    /' "$out"
+  fi
+  rm -f "$out"
+  return "$rc"
 }
 
 # _existing KEY: current value of KEY in ENV_FILE, if any.
@@ -95,11 +300,46 @@ _existing() {
   printf '%s' "${line#*=}"
 }
 
+# as_root "Why" COMMAND... runs one command as root. On an Omarchy desktop the
+# password or fingerprint is asked for in its popup; elsewhere sudo asks here.
+as_root() {
+  local why="$1" rc=0; shift
+  if [[ -n "${WAYLAND_DISPLAY:-}" && -z "${SSH_CONNECTION:-}" ]] &&
+    command -v omarchy-shell >/dev/null 2>&1 && command -v pkexec >/dev/null 2>&1; then
+    printf '  %s↗ approve in the popup:%s %s\n' "$GREEN" "$RESET" "$why"
+    omarchy-shell -q omarchy.polkit expect "$*" "$why" >/dev/null 2>&1 || true
+    pkexec "$@" || rc=$?
+  else
+    unlock_sudo "$why"
+    sudo "$@" || rc=$?
+  fi
+  return "$rc"
+}
+
+# unlock_sudo "Why" asks for the password up front, for a script that calls sudo
+# itself. sudo can only ask in the terminal, so say what is about to happen.
+unlock_sudo() {
+  sudo -n true 2>/dev/null && return 0
+  printf '\n  %s%s%s\n' "$BOLD" "$1" "$RESET"
+  printf '  %sTouch the fingerprint sensor if you have one set up, or type your password.%s\n\n' "$DIM" "$RESET"
+  sudo -p "  Password: " -v || return 1
+  printf '  %s✓%s Unlocked\n' "$GREEN" "$RESET"
+}
+
 # ask KEY "Prompt" reads a value into $KEY. Offers the existing .env value as
 # a default on re-runs (Enter keeps it). Visible input (non-secret).
 ask() {
-  local key="$1" prompt="$2" current input
+  local key="$1" prompt="$2" current input="" rc=0
   current=$(_existing "$key" || true)
+  if [[ -n "$GUM" ]]; then
+    input=$(gum input --header "$prompt" --prompt "› " --placeholder "" --char-limit 0 --value "$current") || rc=$?
+    if (( rc == 130 )); then exit 130; fi
+    [[ -z "$input" ]] && input="$current"
+    printf '  %s✓%s %s %s%s%s\n' "$GREEN" "$RESET" "$prompt" "$BOLD" "$input" "$RESET"
+    printf -v "$key" '%s' "$input"
+    _record "answer $key: ${input:-(empty)}"
+    return
+  fi
   if [[ -n "$current" ]]; then
     printf '  %s%s%s %s[Enter keeps current]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$RESET"
   else
@@ -108,12 +348,24 @@ ask() {
   read -r input || true
   [[ -z "$input" && -n "$current" ]] && input="$current"
   printf -v "$key" '%s' "$input"
+  _record "answer $key: ${input:-(empty)}"
 }
 
 # ask_secret KEY "Prompt" is like ask, but input is hidden.
 ask_secret() {
-  local key="$1" prompt="$2" current input
+  local key="$1" prompt="$2" current input="" hint="" state="empty" rc=0
   current=$(_existing "$key" || true)
+  if [[ -n "$GUM" ]]; then
+    [[ -n "$current" ]] && hint="Enter keeps the saved one"
+    input=$(gum input --password --header "$prompt" --prompt "› " --placeholder "$hint" --char-limit 0) || rc=$?
+    if (( rc == 130 )); then exit 130; fi
+    [[ -z "$input" ]] && input="$current"
+    [[ -z "$input" ]] || state="provided"
+    printf '  %s✓%s %s %s%s%s\n' "$GREEN" "$RESET" "$prompt" "$DIM" "${input:+hidden}" "$RESET"
+    printf -v "$key" '%s' "$input"
+    _record "secret $key: $state"
+    return
+  fi
   if [[ -n "$current" ]]; then
     printf '  %s%s%s %s[Enter keeps current]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$RESET"
   else
@@ -122,7 +374,9 @@ ask_secret() {
   read -rs input || true
   printf '\n'
   [[ -z "$input" && -n "$current" ]] && input="$current"
+  [[ -z "$input" ]] || state="provided"
   printf -v "$key" '%s' "$input"
+  _record "secret $key: $state"
 }
 
 # write_env KEY VALUE upserts KEY=VALUE into ENV_FILE (creates it; replaces
@@ -135,6 +389,7 @@ write_env() {
   printf '%s=%s\n' "$key" "$value" >> "$tmp"
   mv "$tmp" "$ENV_FILE"
   WRITTEN_ENV+=("$key")
+  _record "wrote $key to $ENV_FILE"
   printf '  %s✓ wrote%s %s → %s\n' "$GREEN" "$RESET" "$key" "$ENV_FILE"
 }
 
@@ -145,11 +400,13 @@ set_secret() {
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     if printf '%s' "$value" | gh secret set "$name" >/dev/null 2>&1; then
       WRITTEN_SECRET+=("$name")
+      _record "set GitHub secret $name"
       printf '  %s✓ set%s GitHub secret %s\n' "$GREEN" "$RESET" "$name"
       return
     fi
   fi
   SKIPPED+=("GitHub secret $name (set it manually: gh secret set $name)")
+  _record "skipped GitHub secret $name: gh not ready"
   warn "skipped GitHub secret $name: gh not ready; set it later"
 }
 
@@ -158,18 +415,22 @@ set_var() {
   local name="$1" value="$2"
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     if gh variable set "$name" --body "$value" >/dev/null 2>&1; then
+      _record "set GitHub variable $name"
       printf '  %s✓ set%s GitHub variable %s\n' "$GREEN" "$RESET" "$name"
       return
     fi
   fi
   SKIPPED+=("GitHub variable $name")
+  _record "skipped GitHub variable $name: gh not ready"
   warn "skipped GitHub variable $name, gh not ready; set it later"
 }
 
 # finish clears, then shows a closing summary of everything configured.
 finish() {
-  _clear
-  printf '\n%s%s  ✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
+  # Releases a waiting launcher now, not when the closing key is pressed.
+  [[ -z "$WIZARD_RESULT" ]] || { : >"$WIZARD_RESULT/finished"; } 2>/dev/null || true
+  _logo
+  printf '\n  %s%s✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
   (( ${#WRITTEN_ENV[@]} ))    && note "wrote ${#WRITTEN_ENV[@]} value(s) to $ENV_FILE: ${WRITTEN_ENV[*]}"
   (( ${#WRITTEN_SECRET[@]} )) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
   if (( ${#SKIPPED[@]} )); then
@@ -177,7 +438,22 @@ finish() {
     for s in "${SKIPPED[@]}"; do note "  - $s"; done
   fi
   printf '\n'
+  if [[ -n "${WIZARD_WINDOW:-}" && -t 0 ]]; then
+    while read -rsn 1 -t 0.1 _; do :; done   # drop keys typed ahead
+    printf '  %sPress any key to close%s ' "$DIM" "$RESET"
+    read -rsn 1 _ || true
+  fi
 }
+
+_own_window "$@"
+
+# No window could open for a waiting agent. Never run the stages in its own shell:
+# the prompts would hang there, or read as empty and blank out saved values.
+if [[ -n "${WIZARD_WAIT:-}" ]] && [[ -z "${WIZARD_WINDOW:-}" || ! -t 0 ]]; then
+  printf 'Wizard result: never started (no window could open here)\n'
+  printf '  ask the user to run: bash %q\n' "$(realpath "$0")"
+  exit 1
+fi
 
 # ──────────────────────────────────────────────────────────────────────────
 # STAGES: author this section. One stage() per step the human takes.
@@ -185,42 +461,59 @@ finish() {
 
 TOTAL_STAGES=2
 DOT=$(cd "$(dirname "$0")" && pwd)
-BW_SERVER=https://vault.jacocanete.dev
+HOST=home-server-dev
+# shellcheck source=op-secrets.sh
+. "$DOT/op-secrets.sh"
 
-banner "Save home-dev secrets to Bitwarden"
+COPIES=$(mktemp -d)
+trap 'op_lock || true; rm -rf "$COPIES"' EXIT
 
-stage "Bitwarden: unlock"
-say "Each file in secrets.list becomes (or updates) one secure note. Re-run whenever a key rotates."
-# Self-hosted vault; bw only lets the server change while logged out.
-[[ $(bw config server) == "$BW_SERVER" ]] || { bw logout >/dev/null 2>&1 || true; bw config server "$BW_SERVER" >/dev/null; }
-if bw login --check >/dev/null 2>&1; then BW_SESSION=$(bw unlock --raw); else BW_SESSION=$(bw login --raw); fi
-export BW_SESSION
-bw sync >/dev/null
+# copy_secret PATH FILE copies one of home-dev's files, over SSH from elsewhere.
+copy_secret() {
+  if [[ $(hostname) == home-dev ]]; then
+    cat "$HOME/$1" >"$2"
+  else
+    ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "cat ~/'$1'" >"$2"
+  fi
+}
 
-stage "Save each file as a secure note"
-while IFS=$'\t' read -r note path <&3; do
-  [[ -z $note || $note == \#* ]] && continue
-  file="$HOME/$path"
-  if [[ ! -s $file ]]; then
-    warn "$note: ~/$path is missing or empty, skipped"
-    SKIPPED+=("$note (no ~/$path on this machine)")
+banner "Save home-dev secrets to 1Password"
+
+stage "1Password: unlock"
+if [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v 1password >/dev/null 2>&1; then
+  while [[ $(op account list --format json | jq 'length') != [1-9]* ]]; do
+    say "The 1Password app has to allow its command line tool, once per computer."
+    open_url "onepassword://settings/security"
+    step "Settings → Security: turn on 'Unlock using system authentication'."
+    step "Settings → Developer: turn on 'Integrate with 1Password CLI'."
+    pause "Both turned on?"
+  done
+  say "Approve the 1Password prompt. With several accounts, pick your personal one."
+fi
+op_unlock
+if ! confirm "Save the secrets to this account?"; then exit 130; fi
+
+stage "Save each file"
+say "Each file in secrets.list becomes one Document. Re-run whenever a key rotates."
+failed=0
+while IFS=$'\t' read -r title path <&3; do
+  [[ -z $title || $title == \#* ]] && continue
+  file="$COPIES/$(basename "$path")"
+  if ! copy_secret "$path" "$file" || [[ ! -s $file ]]; then
+    warn "$title: can't read ~/$path on home-dev, or it is empty"
+    _record "not saved: $title (can't read ~/$path)"
+    failed=1
     continue
   fi
-  if ! id=$(bw get item "$note" 2>/dev/null | jq -r .id); then
-    bw get template item | jq --arg name "$note" --rawfile n "$file" \
-      '.type = 2 | .secureNote = {type: 0} | .name = $name | .notes = $n' |
-      bw encode | bw create item >/dev/null
-    say "${GREEN}✓${RESET} $note: created from ~/$path"
-  elif [[ $(bw get notes "$id") == "$(cat "$file")" ]]; then
-    say "$note: already up to date"
-  elif confirm "$note differs from ~/$path. Replace the note with the file?"; then
-    bw get item "$id" | jq --rawfile n "$file" '.notes = $n' | bw encode | bw edit item "$id" >/dev/null
-    say "${GREEN}✓${RESET} $note: updated"
-  else
-    SKIPPED+=("$note (kept the existing note)")
-  fi
-done 3< "$DOT/secrets.list"
-bw lock >/dev/null
+  rc=0
+  op_save "$title" "$file" || rc=$?
+  case $rc in
+    0) _record "saved: $title" ;;
+    2) SKIPPED+=("$title (kept the version in 1Password)"); _record "kept the 1Password version: $title" ;;
+    *) warn "$title: not saved"; _record "not saved: $title"; failed=1 ;;
+  esac
+done 3<"$DOT/secrets.list"
 pause
+if (( failed )); then exit 1; fi
 
 finish

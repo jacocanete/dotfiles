@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Back up the home-dev state the dotfiles cannot regenerate to restic.
-# Credentials live in ~/.config/restic/env, which the rebuild wizard pulls from Bitwarden.
+# Credentials live in ~/.config/restic/env, which the rebuild wizard pulls from 1Password.
 set -euo pipefail
 
 set -a
