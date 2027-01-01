@@ -22,8 +22,8 @@ CLASS=org.omarchy.home-dev.dev
 
 say() { printf 'home-dev: %s\n' "$*" >&2; }
 # Desktop actions have no terminal, so they report through a notification.
-notify() { omarchy-notification-send --app-name home-dev -g 󰒋 "$@" >/dev/null 2>&1; }
-die() { say "$*"; [[ -t 2 ]] || notify "home-dev" "$*"; exit 1; }
+notify() { omarchy-notification-send --app-name Server -g 󰒋 "$@" >/dev/null 2>&1; }
+die() { say "$*"; [[ -t 2 ]] || notify "Server" "$*"; exit 1; }
 port_open() { timeout 2 bash -c "</dev/tcp/$1/22" 2>/dev/null; }
 
 status() {
@@ -140,13 +140,13 @@ pick() {
   if [[ -s $CACHE/projects ]]; then
     (fetch_projects &) >/dev/null 2>&1 # show the last list now, refresh for next time
   else
-    ensure_up && fetch_projects || die "Can't list projects. Is the VM reachable and 1Password unlocked?"
+    ensure_up && fetch_projects || die "Can't list projects. Is the server reachable and 1Password unlocked?"
   fi
   local -a rows=(); local p choice
   while IFS= read -r p; do
     rows+=("󰉋"$'\t'"${p##*/}"$'\t'"${p%/*}")
   done <"$CACHE/projects"
-  choice=$(omarchy-menu-select "home-dev" "${rows[@]}") || exit 0
+  choice=$(omarchy-menu-select "Server" "${rows[@]}") || exit 0
   [[ -n $choice ]] || exit 0
   open_window "${choice#*$'\t'}/${choice%%$'\t'*}"
 }
@@ -163,7 +163,7 @@ fetch_sites() {
 }
 
 sites() {
-  ensure_up || die "Can't reach the VM"
+  ensure_up || die "Can't reach the server"
   if [[ -s $CACHE/sites ]]; then
     (fetch_sites &) >/dev/null 2>&1
   else
@@ -193,14 +193,14 @@ sites() {
 # signs in with the same SSH setup, so this needs no extra login.
 files() {
   local dir="${XDG_RUNTIME_DIR:?}/gvfs/sftp:host=$TARGET/home/jacocanete"
-  ensure_up || die "Can't reach the VM"
+  ensure_up || die "Can't reach the server"
   # A mount left over from a dropped connection still exists but can't be read.
   if ! timeout 5 ls "$dir" >/dev/null 2>&1; then
     gio mount -u "sftp://$TARGET/" >/dev/null 2>&1
     timeout 40 gio mount "sftp://$TARGET/" </dev/null >/dev/null 2>&1
     # The folder can appear a moment after the mount does.
     local i; for ((i = 0; i < 20; i++)); do timeout 5 ls "$dir" >/dev/null 2>&1 && break; sleep 0.25; done
-    ((i < 20)) || die "Can't open the VM's files. Is 1Password unlocked?"
+    ((i < 20)) || die "Can't open the server's files. Is 1Password unlocked?"
   fi
   [[ -e $HOME/home-dev && ! -L $HOME/home-dev ]] || ln -sfn "$dir" "$HOME/home-dev"
   exec setsid uwsm-app -- folio "$HOME/home-dev"
@@ -210,7 +210,7 @@ upload() {
   local file=$1 name remote
   [[ -f $file ]] || die "file not found: $file"
   name=$(basename -- "$file")
-  ensure_up || die "Can't reach the VM"
+  ensure_up || die "Can't reach the server"
   ssh -o BatchMode=yes $TARGET 'mkdir -p "$HOME/Uploads"' &&
     scp -q -o BatchMode=yes -- "$file" "$TARGET:Uploads/" || die "Upload failed"
   remote=$(ssh -o BatchMode=yes $TARGET 'printf %s "$HOME"')/Uploads/$name
@@ -247,7 +247,7 @@ paste() {
   wl-paste --type "$type" >"$file"
   remote=$(NO_COPY=1 upload "$file"); local rc=$?
   rm -r -- "${file%/*}"
-  ((rc == 0)) || { notify "Image not pasted" "Couldn't upload it to home-dev"; return 1; }
+  ((rc == 0)) || { notify "Image not pasted" "Couldn't upload it to the server"; return 1; }
   printf '%s' "$remote" | "${kitty[@]}" send-text --match "id:$window" --bracketed-paste=enable --stdin
 }
 
@@ -261,8 +261,8 @@ sites) sites ;;
 files) files ;;
 paste) paste "$2" "$3" ;;
 send) [[ $# == 2 ]] || die "usage: home-dev send <local-file>"; upload "$2" ;;
-start) if ensure_up; then notify "home-dev is ready"; else die "Couldn't start the VM"; fi ;;
+start) if ensure_up; then notify "The server is ready"; else die "Couldn't start the server"; fi ;;
 status) status ;;
 -h | --help) sed -n '2,13s/^# \{0,1\}//p' "$0" ;;
-*) ensure_up || die "Can't reach the VM"; exec ssh $TARGET "$@" ;;
+*) ensure_up || die "Can't reach the server"; exec ssh $TARGET "$@" ;;
 esac

@@ -28,8 +28,8 @@
 -- o.bind("SUPER + PERIOD", nil, { panel = "omarchy.emojis" })
 
 -- home-dev: the development VM (see `home-dev --help`)
-o.bind("SUPER + D", "home-dev projects", "~/.local/bin/home-dev pick")
-o.bind("SUPER + SHIFT + D", "Another tab in this home-dev project", "~/.local/bin/home-dev another")
+o.bind("SUPER + D", "Server projects", "~/.local/bin/home-dev pick")
+o.bind("SUPER + SHIFT + D", "Another tab in this server project", "~/.local/bin/home-dev another")
 
 -- TickTick: see today's tasks, or jump straight to adding one
 o.bind("SUPER + ALT + T", "TickTick tasks", { panel = "siam.ticktick" })

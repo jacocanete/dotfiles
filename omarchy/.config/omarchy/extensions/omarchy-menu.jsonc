@@ -30,12 +30,12 @@
   // "system.about": {"icon":"","label":"About","action":"omarchy-launch-or-focus-tui \"zsh -c 'fastfetch; read -k 1'\""},
 
   // home-dev: the development VM
-  "home-dev": {"icon":"󰒋","label":"home-dev"},
+  "home-dev": {"icon":"󰒋","label":"Server"},
   "home-dev.projects": {"icon":"󰉋","label":"Projects","action":"~/.local/bin/home-dev pick"},
   "home-dev.sites": {"icon":"󰖟","label":"Sites","action":"~/.local/bin/home-dev sites"},
-  "home-dev.terminal": {"icon":"󰆍","label":"Terminal","action":"omarchy-launch-tui --app-id=org.omarchy.home-dev.dev --title=home-dev ~/.local/bin/home-dev"},
+  "home-dev.terminal": {"icon":"󰆍","label":"Terminal","action":"omarchy-launch-tui --app-id=org.omarchy.home-dev.dev --title=Server ~/.local/bin/home-dev"},
   "home-dev.files": {"icon":"󰉖","label":"Files","action":"~/.local/bin/home-dev files"},
-  "home-dev.start": {"icon":"󰐥","label":"Start VM","action":"~/.local/bin/home-dev start","when":"[ \"$(~/.local/bin/home-dev status)\" = off ]"},
+  "home-dev.start": {"icon":"󰐥","label":"Start server","action":"~/.local/bin/home-dev start","when":"[ \"$(~/.local/bin/home-dev status)\" = off ]"},
 
   "kids-mode": {"icon":"󰮭","label":"Kids mode","action":"~/.local/bin/kids-mode"},
 }
