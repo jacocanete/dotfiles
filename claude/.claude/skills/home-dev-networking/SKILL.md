@@ -21,7 +21,7 @@ nothing about the client's route.
    and allowed hosts → TLS trust → application, proxy headers, WebSockets, or
    CORS. Run only that layer's checks.
 3. **Branch** before changing configuration:
-   - ZeroTier, ZTNet, `dev.test` DNS, Fedora split DNS, or client
+   - ZeroTier, ZTNet, `dev.test` DNS, Omarchy split DNS, or client
      certificates: [private-network-and-dns.md](references/private-network-and-dns.md).
    - Binds, ports, DDEV Traefik, frontend and API access, Expo, or per-layer
      check commands: [services-and-clients.md](references/services-and-clients.md).

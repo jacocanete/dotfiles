@@ -26,7 +26,7 @@ direct service still needs a reachable listener and port.
   `/etc/dnsmasq.d/ddev-dev-test.conf` defines the wildcard.
 - ZTNet distributes the `dev.test` search domain and `10.121.16.20` DNS.
 - Clients enable `allowDNS` for `b6ad79b0c8703cd4`.
-- Fedora routes only `~dev.test` through `home-dev` with `systemd-resolved`;
+- The Omarchy machines route only `~dev.test` through `home-dev` with `systemd-resolved`;
   ordinary internet DNS is unchanged.
 
 On Android, confirm ZeroTier applies the managed DNS server before testing
@@ -41,13 +41,14 @@ Server checks: `systemctl is-active dnsmasq`, `sudo ss -lntup`, and
 `resolvectl domain <zerotier-interface>`, and
 `resolvectl query <project>.dev.test`.
 
-## Fedora client setup
+## Omarchy client setup
 
-Fedora's `systemd-resolved` may ignore ZTNet's DNS policy until it is applied
+The desktop and ProBook run Omarchy, where `systemd-resolved` may ignore ZTNet's DNS policy until it is applied
 explicitly. The tracked, idempotent dotfiles installer does that:
 
 ```bash
-stow --dir="$HOME/dotfiles" --target="$HOME" ddev
+cd ~/Projects/jacocanete/dotfiles
+stow --no-folding --target="$HOME" ddev
 setup-ddev-client
 ```
 

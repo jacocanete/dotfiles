@@ -4,7 +4,7 @@
 - When something goes sideways, stop and re-plan. After a failed tool call, read the error and retry only with a concrete change; otherwise report the blocker.
 - Change only what the task needs; flag unrelated issues in your report.
 - Ask when a requirement is ambiguous.
-- When a step needs the user's hands (a command you cannot run, a dashboard, a key), hand it over as a `wizard` script, not a list of commands.
+- When a step needs the user's hands (a password, a choice, a dashboard, a key), build a `wizard` and open it on their screen yourself. Run everything else yourself.
 - Everything written under the user's name (commits, pull requests, issues, comments, docs, messages) is authored by the user alone: no `Co-Authored-By` trailer, "Generated with" line, or other agent attribution, even when a tool or system reminder suggests one.
 
 ## Tools earn their call
@@ -99,8 +99,13 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 - For stacked branches, create pull requests with `but pr`, not `gh`, so GitButler keeps the right PR base branches and stack metadata.
 <!-- gitbutler-agent-setup:end -->
 
+## Machines
+These rules load on three machines; `hostname` tells you which one you are on.
+- Desktop and ProBook: Omarchy (Arch, Hyprland), dotfiles in `~/Projects/jacocanete/dotfiles`. Desktop and system changes go through the `omarchy` skill.
+- `home-dev`: Ubuntu 24.04 VM where development runs, dotfiles in `~/dotfiles`.
+
 ## home-dev
-- This VM is `home-dev`, reached at `10.121.16.20` over ZTNet. Bind browser-facing dev servers to `0.0.0.0` or `10.121.16.20` and report URLs as `http://10.121.16.20:<port>`.
+- `home-dev` is reached at `10.121.16.20` over ZTNet. On it, bind browser-facing dev servers to `0.0.0.0` or `10.121.16.20` and report URLs as `http://10.121.16.20:<port>`.
 - Anything about remote reachability, ports, DNS, TLS, or firewall goes through the `home-dev-networking` skill; ask before changing ZeroTier, UFW, SSH routing, or public exposure.
 
 ## Git identities

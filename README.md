@@ -2,6 +2,17 @@
 
 Personal configuration files managed with [GNU Stow](https://www.gnu.org/software/stow/).
 
+## Machines
+
+| Machine | System | Dotfiles | Role |
+|---------|--------|----------|------|
+| Desktop | [Omarchy](https://omarchy.org) (Arch, Hyprland) | `~/Projects/jacocanete/dotfiles` | Workstation |
+| ProBook | Omarchy (Arch, Hyprland) | `~/Projects/jacocanete/dotfiles` | Laptop, same setup as the desktop |
+| `home-dev` | Ubuntu 24.04 VM | `~/dotfiles` | Development server for both |
+
+The desktop and ProBook follow [Omarchy machines](#omarchy-machines); `home-dev`
+follows [its rebuild steps](#rebuild-home-dev-from-scratch).
+
 ## Structure
 
 Each directory is a stow package that mirrors the home directory structure:
@@ -27,7 +38,7 @@ package-name/
 | mpd | Music Player Daemon |
 | rmpc | Rust MPD Client |
 | ssh | SSH client configuration and development VM launcher |
-| omarchy | Omarchy desktop: shortcuts, menu, bar widget, theme hook, bash, and SSH client overrides |
+| omarchy | Omarchy on the desktop and ProBook: shortcuts, menu, bar widget, theme hook, bash, and SSH client overrides |
 | ddev | Private DNS and HTTPS trust setup for DDEV sites on `home-dev` |
 | localwp | Local WP desktop entry |
 | agents | Shared global `AGENTS.md` for every coding agent, imported by `~/.claude/CLAUDE.md` and loaded by OpenCode through `instructions` |
@@ -93,18 +104,23 @@ stow */
 
 Leave out `omarchy` or `bash`: both own `~/.bashrc`.
 
-### Omarchy desktop
+### Omarchy machines
 
-The desktop keeps this repository in `~/Projects/jacocanete/dotfiles`. The
-`omarchy` package builds on Omarchy's own defaults, so back up and remove the
-files it replaces before stowing:
+The desktop and ProBook both run Omarchy and keep this repository in
+`~/Projects/jacocanete/dotfiles`. The `omarchy` package builds on Omarchy's own
+defaults, so back up and remove the files it replaces before stowing:
 
 ```bash
-sudo pacman -S stow zellij kitty
+sudo pacman -S stow zellij kitty npm
 cd ~/Projects/jacocanete/dotfiles
-stow --no-folding --target="$HOME" omarchy kitty zellij ssh git ddev
+stow --no-folding --target="$HOME" omarchy kitty zellij ssh git ddev nvim
 setup-ddev-client
 ```
+
+Leave the `agents` package out here. Omarchy links every agent (Claude Code, Codex,
+OpenCode, and the rest) to `~/.agents/AGENTS.md`, and the `omarchy` package points
+that file at the shared `agents/.config/agents/AGENTS.md`. Omarchy's links stay its
+own, and `omarchy agent instructions` repairs them.
 
 `git` replaces Omarchy's `~/.config/git/config`. Copy the `personal.pub` and
 `work.pub` public keys into `~/.ssh`; 1Password's SSH agent holds the private
@@ -112,8 +128,8 @@ keys. Add the `jacocanete.home-dev` widget to the bar in
 `~/.config/omarchy/shell.json`, which is not tracked because Omarchy rewrites it.
 Chrome keeps its own trust store, so import the DDEV CA there as well.
 
-kitty, Zellij, and Claude Code and Neovim on `home-dev` follow the Omarchy
-theme. The `theme-set` hook runs `home-dev theme`, which sends the colors to
+kitty, Zellij, local Neovim, and Claude Code and Neovim on `home-dev` follow the
+Omarchy theme. The `theme-set` hook runs `home-dev theme`, which sends the colors to
 `~/.local/share/home-dev-client` and `~/.claude/themes` on the VM.
 
 `kids-mode` covers the screen with a toy that answers every key, click and mouse
@@ -182,7 +198,7 @@ need to change on the home network.
 | Device | Address | Purpose |
 |--------|---------|---------|
 | Desktop | `10.121.16.18` | Approved development client |
-| ProBook | `10.121.16.127` | Approved future dotfiles client |
+| ProBook | `10.121.16.127` | Approved development client |
 | Phone | `10.121.16.132` | SSH and mosh, OpenCode Web, and HTTPS `dev.test` client |
 | `home-dev` | `10.121.16.20` | Stable SSH and browser endpoint |
 | `home-dev` | `192.168.122.10` | Libvirt recovery path through `home-server` |
@@ -263,10 +279,9 @@ only public-key SSH logins.
 Use `ssh home-server-dev-recovery` if ZTNet or UFW configuration needs repair.
 As an emergency rollback from that recovery session, run `sudo ufw disable`.
 
-The ProBook source address is already allowed in the guest firewall. When its
-dotfiles migration begins, join it to `homelab-network`, retain its assigned
-`10.121.16.127` address, stow the repository, and verify the VM fingerprint
-before using `home-dev`.
+The guest firewall allows the desktop and ProBook by address, so a reinstalled
+machine has a new ZeroTier identity and must be given its old address in ZTNet
+before `home-dev` accepts it. Verify the VM fingerprint on first connection.
 
 #### Browser-facing projects
 
@@ -278,12 +293,13 @@ that can remain VM-local.
 
 DDEV sites use private wildcard DNS through `home-dev` and names under
 `dev.test`, such as `https://wp-theme-star-engineer.dev.test`. ZTNet distributes
-the `dev.test` search domain and `10.121.16.20` DNS server. Approved Arch and Fedora
-clients can install persistent split DNS and trust the DDEV certificate
+the `dev.test` search domain and `10.121.16.20` DNS server. The desktop and
+ProBook install persistent split DNS and trust the DDEV certificate
 authority with:
 
 ```bash
-stow --dir="$HOME/dotfiles" --target="$HOME" ddev
+cd ~/Projects/jacocanete/dotfiles
+stow --no-folding --target="$HOME" ddev
 setup-ddev-client
 ```
 
@@ -298,7 +314,8 @@ DNS remains unchanged because only `~dev.test` is routed through `home-dev`.
 
 Open `https://zellij.dev.test` or `https://opencode.dev.test` from an approved
 ZeroTier client. These names require the running DDEV Traefik router and its
-local CA trusted on the client. Arch and Fedora install it with `setup-ddev-client`;
+local CA trusted on the client. The desktop and ProBook install it with
+`setup-ddev-client`;
 Android needs its CA installed separately. Traefik terminates trusted client
 TLS and proxies WebSockets to the two host services.
 
@@ -652,12 +669,9 @@ stow package-name
 - [GNU Stow](https://www.gnu.org/software/stow/)
 
 ```bash
-# Fedora
-sudo dnf install stow
-
-# Ubuntu/Debian
-sudo apt install stow
-
-# Arch
+# Omarchy (desktop and ProBook)
 sudo pacman -S stow
+
+# Ubuntu (home-dev)
+sudo apt install stow
 ```

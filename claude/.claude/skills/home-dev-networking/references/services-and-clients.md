@@ -29,7 +29,7 @@ still needs its explicit port. When clean HTTPS is required, propose one of:
 routing through an appropriate DDEV project, a reviewed route on the existing
 Traefik, or a deliberate redesign of shared proxy ownership.
 
-Private HTTPS uses the DDEV local CA; Fedora clients get it from
+Private HTTPS uses the DDEV local CA; the Omarchy desktop and ProBook get it from
 `setup-ddev-client` (see [private-network-and-dns.md](private-network-and-dns.md)).
 `curl --insecure` serves only to separate a trust failure from a reachability
 failure.
