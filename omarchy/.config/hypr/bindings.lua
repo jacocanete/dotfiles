@@ -31,6 +31,10 @@
 o.bind("SUPER + D", "home-dev projects", "~/.local/bin/home-dev pick")
 o.bind("SUPER + SHIFT + D", "Another tab in this home-dev project", "~/.local/bin/home-dev another")
 
+-- TickTick: see today's tasks, or jump straight to adding one
+o.bind("SUPER + ALT + T", "TickTick tasks", { panel = "siam.ticktick" })
+o.bind("SUPER + SHIFT + ALT + T", "Add TickTick task", "omarchy-shell siam.ticktick capture")
+
 -- Hold F9 to dictate instead of Right Alt, which zellij needs (Alt + H/J/K/L...)
 hl.unbind("ALT + Alt_R")
 if o.dictation_installed() then
