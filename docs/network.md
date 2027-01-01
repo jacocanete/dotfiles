@@ -17,8 +17,7 @@ need to change on the home network.
 
 The guest firewall allows inbound traffic from the desktop and ProBook over
 ZTNet. The phone can reach VM SSH on TCP 22, mosh on UDP 60000-61000, VM DNS
-on TCP/UDP 53, and Traefik HTTPS on TCP 443. TCP 4096 is
-still open to it, but nothing has used it since OpenCode Web was removed.
+on TCP/UDP 53, and Traefik HTTPS on TCP 443.
 It allows only SSH from the libvirt
 host and denies other inbound and routed traffic. The tracked `DOCKER-USER`
 rules restrict the phone to the original host HTTPS destination, because
@@ -59,7 +58,6 @@ sudo ufw default allow outgoing
 sudo ufw default deny routed
 sudo ufw allow in on ztazsqtda4 from 10.121.16.18 comment 'desktop via ZTNet'
 sudo ufw allow in on ztazsqtda4 from 10.121.16.127 comment 'ProBook via ZTNet'
-sudo ufw allow in on ztazsqtda4 from 10.121.16.132 to 10.121.16.20 port 4096 proto tcp comment 'phone to OpenCode web'
 sudo ufw allow in on ztazsqtda4 from 10.121.16.132 to 10.121.16.20 port 53 proto udp comment 'phone dev.test DNS'
 sudo ufw allow in on ztazsqtda4 from 10.121.16.132 to 10.121.16.20 port 53 proto tcp comment 'phone dev.test DNS'
 sudo ufw allow in on ztazsqtda4 from 10.121.16.132 to 10.121.16.20 port 22 proto tcp comment 'phone SSH'
@@ -128,7 +126,7 @@ A root-owned `ddev-router-firewall` reconciler inspects the live
 when its name, DDEV platform label, image family, and one-network shape match.
 Its nftables set is empty on Docker errors, router absence, or event-stream loss.
 The matching UFW rule allows only that address on the DDEV bridge to host TCP
-`4096` and `8082`, where nothing listens at the moment. The phone's separate `DOCKER-USER` exception permits only
+`8082`, where nothing listens at the moment. The phone's separate `DOCKER-USER` exception permits only
 the original host HTTPS port to reach the Docker-published Traefik router.
 
 Install the root artifacts after linking `home-dev`, then enable their service and

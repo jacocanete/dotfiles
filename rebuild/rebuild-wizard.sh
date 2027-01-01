@@ -225,7 +225,6 @@ if confirm "Apply the firewall now?"; then
   sudo ufw default deny routed
   sudo ufw allow in on "$ZT_IFACE" from 10.121.16.18 comment 'desktop via ZTNet'
   sudo ufw allow in on "$ZT_IFACE" from 10.121.16.127 comment 'ProBook via ZTNet'
-  sudo ufw allow in on "$ZT_IFACE" from 10.121.16.132 to 10.121.16.20 port 4096 proto tcp comment 'phone to OpenCode web'
   sudo ufw allow in on "$ZT_IFACE" from 10.121.16.132 to 10.121.16.20 port 53 proto udp comment 'phone dev.test DNS'
   sudo ufw allow in on "$ZT_IFACE" from 10.121.16.132 to 10.121.16.20 port 53 proto tcp comment 'phone dev.test DNS'
   sudo ufw allow in on "$ZT_IFACE" from 10.121.16.132 to 10.121.16.20 port 22 proto tcp comment 'phone SSH'
@@ -307,7 +306,7 @@ claude mcp get coolify >/dev/null 2>&1 || claude mcp add-json coolify -s user \
 pause
 
 stage "Restore state from backup"
-say "Restores ~/Sites, ~/Projects, app state and secrets, then"
+say "Restores app state and secrets (not ~/Sites or ~/Projects), then"
 say "starts the diagnostics service and the backup timer."
 if confirm "Restore the latest snapshot now? It overwrites files in place."; then
   "$DOT/rebuild/restore.sh"

@@ -35,8 +35,7 @@ nothing about the client's route.
   before changing ZeroTier, ZTNet, DNS, UFW, SSH routing, reverse proxies,
   standard ports, or public exposure.
 - The phone at `10.121.16.132` reaches the VM's SSH on TCP 22, mosh on
-  UDP 60000-61000, DNS on TCP/UDP 53, Traefik HTTPS on TCP 443, and
-  TCP 4096, which nothing uses since OpenCode Web was removed.
+  UDP 60000-61000, DNS on TCP/UDP 53, and Traefik HTTPS on TCP 443.
   Other development ports still require a separate policy change.
 - Keep the libvirt recovery path and existing listeners working.
 - ZeroTier interfaces stay outside NetworkManager: `nmcli connection modify`
