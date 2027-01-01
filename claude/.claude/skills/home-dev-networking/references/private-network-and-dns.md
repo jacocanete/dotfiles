@@ -8,7 +8,7 @@ The private `homelab-network` has ZeroTier ID `b6ad79b0c8703cd4`.
 | --- | --- | --- |
 | Desktop | `10.121.16.18` | Approved development client |
 | ProBook | `10.121.16.127` | Approved development client |
-| Phone | `10.121.16.132` | VM DNS 53, Traefik HTTPS 443, OpenCode Web 4096 |
+| Phone | `10.121.16.132` | VM DNS 53, Traefik HTTPS 443 |
 | `home-dev` | `10.121.16.20` | Development VM and DNS server |
 | `home-server` | `10.121.16.22` | VM control path |
 
@@ -30,7 +30,7 @@ direct service still needs a reachable listener and port.
   ordinary internet DNS is unchanged.
 
 On Android, confirm ZeroTier applies the managed DNS server before testing
-`https://opencode.dev.test`. The phone must trust the VM's mkcert root CA for
+a `dev.test` site. The phone must trust the VM's mkcert root CA for
 HTTPS; transfer only `~/.local/share/mkcert/rootCA.pem`, never its private key.
 Verify the CA's SHA-256 fingerprint before installing it:
 `3A:AA:06:90:55:C7:13:47:31:95:A3:93:21:0C:B8:40:C7:00:8C:14:88:C9:A3:BE:37:ED:8C:1C:5C:DA:47:98`.

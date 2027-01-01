@@ -36,7 +36,7 @@ nothing about the client's route.
   standard ports, or public exposure.
 - The phone at `10.121.16.132` reaches the VM's SSH on TCP 22, mosh on
   UDP 60000-61000, DNS on TCP/UDP 53, Traefik HTTPS on TCP 443, and
-  OpenCode Web directly on TCP 4096.
+  TCP 4096, which nothing uses since OpenCode Web was removed.
   Other development ports still require a separate policy change.
 - Keep the libvirt recovery path and existing listeners working.
 - ZeroTier interfaces stay outside NetworkManager: `nmcli connection modify`
@@ -51,7 +51,7 @@ From the intended client, every check that applies passes:
 - The requested port is reachable.
 - HTTPS validates with no bypass flag.
 - WebSockets and API calls work.
-- DDEV sites and OpenCode Web still work, and the phone reaches only
-  the approved SSH, mosh, DNS, HTTPS, and direct OpenCode ports.
+- DDEV sites still work, and the phone reaches only
+  the approved SSH, mosh, DNS, and HTTPS ports.
 - Persistent changes survive the intended restart or reboot, and the
   rollback path is recorded.

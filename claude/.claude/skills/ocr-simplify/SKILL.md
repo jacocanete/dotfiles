@@ -5,20 +5,15 @@ description: Simplification review of changed code through OpenCodeReview, then 
 
 # OCR simplify
 
-OCR runs the review with `simplify-rule.json` from this skill's folder, which replaces OCR's bug-hunting rules with cleanup tags (`reuse`, `stdlib`, `native`, `yagni`, `delete`, `shrink`, `perf`, `altitude`). You triage the findings, apply the confirmed ones, and verify. Correctness bugs stay with the normal OCR review.
+The `ocr-review` skill runs the review with `simplify-rule.json` from this skill's folder. That rule replaces the bug-hunting focus with cleanup tags (`reuse`, `stdlib`, `native`, `yagni`, `delete`, `shrink`, `perf`, `altitude`). You triage the findings, apply the confirmed ones, and verify. Correctness bugs stay with the normal OCR review.
 
 ## 1. Run the review
 
-Choose the scope and background with the OCR rules in `AGENTS.md`, then run:
+Choose the scope and background with the OCR rules in `AGENTS.md`. Then follow the `ocr-review` skill with `--rule /home/jacocanete/.claude/skills/ocr-simplify/simplify-rule.json` and focus `checklist`.
 
-```bash
-ocr review --audience agent --format json \
-  --rule ~/.claude/skills/ocr-simplify/simplify-rule.json [scope args]
-```
+Markdown is excluded as `unsupported_ext`, so a docs-only diff has nothing to review. Report that and stop.
 
-Allow a 10-minute timeout. Markdown is skipped as `unsupported_ext`, so a docs-only diff has nothing to review: report that and stop.
-
-**Done when:** the JSON has `status` and `comments`, and you have noted `summary.files_reviewed`.
+**Done when:** `ocr-review` has returned merged findings and coverage.
 
 ## 2. Triage
 
@@ -41,10 +36,12 @@ Apply each kept finding, matching the surrounding code. Then run the typecheck, 
 
 ## 4. Repeat
 
-OCR recall varies run to run, so one review misses findings another catches. Rerun step 1 with the same command and scope, then triage and apply again. A finding is new only when it points at code the current files still contain and was not dropped in an earlier round; with a commit or range scope, OCR sees the original code, so already-fixed findings come back and are skipped.
+Reviewer recall varies from run to run, so one round misses findings another catches. Rerun step 1 with the same scope. It dispatches fresh subagents, so each round is an independent read. Then triage and apply again.
+
+A finding is new only when it points at code the current files still contain, and no earlier round dropped it. With a commit or range scope, the reviewers see the original code, so findings you already fixed come back. Skip them.
 
 **Done when:** a round keeps no new findings, or three rounds have run.
 
 ## 5. Report
 
-Report the kept findings in the OCR format from `AGENTS.md`, each with its verdict and round. Close with the scope, `files_reviewed`, the rounds run and why they stopped, the dropped count, and `net: -N lines` from `git diff --stat` over your fixes. With nothing kept, say the code is already lean.
+Report the kept findings in the OCR format from `AGENTS.md`, each with its verdict and round. Close with the scope, the coverage, the rounds run and why they stopped, the dropped count, and `net: -N lines` from `git diff --stat` over your fixes. With nothing kept, say the code is already lean.

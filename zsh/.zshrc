@@ -150,18 +150,11 @@ fi
 
 export EDITOR=nvim
 
-# Claude Desktop's Terminal panel ignores OSC 52, so zellij's mouse-select copy
-# never reaches the laptop clipboard; the panel keeps a plain shell instead.
-if [[ -z "$ZELLIJ" && -z "$NO_ZELLIJ" && "$TERM_PROGRAM" != "claude-desktop" ]] && command -v zellij >/dev/null 2>&1; then
-  # The phone connects over mosh, which leaves SSH_TTY unset but keeps
-  # SSH_CONNECTION; its narrow screen needs a borderless, font-safe layout.
-  if [[ "$HOST" == "home-dev" && "${SSH_CONNECTION%% *}" == "10.121.16.132" ]]; then
-    exec zellij attach --create phone options --default-layout compact --pane-frames false --simplified-ui true
-  elif [[ "$HOST" == "home-dev" && -n "$SSH_TTY" ]]; then
-    exec zellij attach --create dev
-  else
-    eval "$(zellij setup --generate-auto-start zsh)"
-  fi
+# Logins over SSH, and the phone's over mosh (which sets only SSH_CONNECTION),
+# land in Herdr. Without exec, a Herdr that fails to start still leaves a shell.
+# Claude Desktop's Terminal panel keeps a plain shell.
+if [[ "$HOST" == "home-dev" && -t 0 && -t 1 && -n "$SSH_CONNECTION" && -z "$HERDR_ENV" && -z "$ZELLIJ" && -z "$NO_HERDR" && "$TERM_PROGRAM" != "claude-desktop" ]] && command -v herdr >/dev/null 2>&1; then
+  herdr && exit
 fi
 
 export LOCALSITES=~/Local\ Sites
@@ -188,45 +181,6 @@ export XDG_CONFIG_HOME="$HOME/.config"
 [[ -r "$HOME/.deno/env" ]] && source "$HOME/.deno/env"
 export WINEESYNC=1
 export WINEFSYNC=1
-
-zellij_tab_name_update() {
-  [[ -n $ZELLIJ && -n $ZELLIJ_PANE_ID ]] || return
-
-  local name toplevel prefix
-  if toplevel=$(git rev-parse --show-toplevel 2>/dev/null); then
-    prefix=$(git rev-parse --show-prefix 2>/dev/null)
-    name=${toplevel:t}/$prefix
-    name=${name%/}
-  elif [[ $PWD == $HOME ]]; then
-    name='~'
-  else
-    name=${PWD:t}
-  fi
-  [[ -n $name ]] || name=/
-
-  # zellij-tab-state renames this pane's own tab (not the focused one) and
-  # keeps any agent-state glyph. Backgrounded to keep cd instant.
-  # The one-time reset for a new shell must finish, so it is never cancelled.
-  if [[ $1 == new ]]; then
-    zellij-tab-state new "$name" >/dev/null 2>&1 &!
-    return
-  fi
-  # A worker from a rapid earlier cd could land last, so cancel it. Check the
-  # PID is still that worker first: a disowned job's PID can be reused. The
-  # job has its own process group under job control, so this also stops a
-  # rename it already started.
-  local pid=$_zellij_tab_name_pid
-  if [[ -n $pid && -r /proc/$pid/cmdline && $(</proc/$pid/cmdline) == *zellij-tab-state* ]]; then
-    { kill -- -$pid || kill $pid } 2>/dev/null
-  fi
-  zellij-tab-state dir "$name" >/dev/null 2>&1 &!
-  _zellij_tab_name_pid=$!
-}
-
-typeset -U chpwd_functions
-chpwd_functions+=(zellij_tab_name_update)
-# A new shell may reuse the pane ID of a closed pane's leftover agent state.
-zellij_tab_name_update new
 
 [[ -S /run/docker.sock ]] && export DOCKER_HOST=unix:///run/docker.sock
 [[ -d /usr/local/cuda/bin ]] && export PATH="/usr/local/cuda/bin:$PATH"

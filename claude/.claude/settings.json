@@ -1,151 +1,10 @@
 {
-  "advisorModel": "fable",
   "env": {
-    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787",
     "ENABLE_TOOL_SEARCH": "true",
-    "MCP_TIMEOUT": "60000"
+    "MCP_TIMEOUT": "60000",
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/dotfiles/claude-mods/gitbutler-pane"
   },
   "model": "opus",
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/home/jacocanete/.local/share/fnm/aliases/default/bin/node \"/home/jacocanete/.hindsight/coding-agents/dist/claude-sessionstart-hook.js\"",
-            "timeout": 30
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "zellij-tab-state clear",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/home/jacocanete/.local/share/fnm/aliases/default/bin/node \"/home/jacocanete/.hindsight/coding-agents/dist/claude-hook.js\"",
-            "timeout": 60
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "zellij-tab-state working",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/home/jacocanete/.local/share/fnm/aliases/default/bin/node \"/home/jacocanete/.hindsight/coding-agents/dist/claude-stop-hook.js\"",
-            "timeout": 60
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "zellij-tab-state done",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "zellij-tab-state needs",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "zellij-tab-state working",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "zellij-tab-state needs",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "Notification": [
-      {
-        "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "zellij-tab-state needs",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "idle_prompt",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "zellij-tab-state done",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "StopFailure": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "zellij-tab-state error",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "zellij-tab-state clear",
-            "timeout": 5
-          }
-        ]
-      }
-    ]
-  },
   "statusLine": {
     "type": "command",
     "command": "bash \"/home/jacocanete/.claude/statusline-command.sh\" \"/home/jacocanete/.claude/ponytail-statusline.sh\" \"/home/jacocanete/.claude/hooks/caveman-statusline.sh\""
@@ -160,6 +19,8 @@
     "humanizer@humanizer": true,
     "impeccable@impeccable": true,
     "caveman@caveman": true,
+    "clay@clay-plugins": true,
+    "claude-seo@agricidaniel-claude-seo": true,
     "hallmark@hallmark": true
   },
   "extraKnownMarketplaces": {
@@ -211,6 +72,18 @@
         "repo": "JuliusBrussee/caveman"
       }
     },
+    "clay-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "clay-run/agent-plugins"
+      }
+    },
+    "agricidaniel-claude-seo": {
+      "source": {
+        "source": "github",
+        "repo": "AgriciDaniel/claude-seo"
+      }
+    },
     "hallmark": {
       "source": {
         "source": "github",
@@ -218,8 +91,19 @@
       }
     }
   },
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "xhigh"
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "xhigh"
+    }
+  },
+  "advisorModel": "fable",
   "tui": "fullscreen",
   "theme": "custom:omarchy",
+  "switchModelsOnFlag": true,
+  "agentPushNotifEnabled": true,
   "autoMode": {
     "environment": [
       "### Org-wide",
@@ -248,5 +132,6 @@
       "**Org-specific CLIs**: None configured",
       "routine actions under this repo's own working directory are the only ones considered in-scope; no other checkout (e.g. `~/dotfiles`) is covered since its org/host isn't corroborated in this repo's own facts"
     ]
-  }
+  },
+  "hooks": {"SessionStart":[{"matcher":"^(startup|resume|clear|compact|fork)$","hooks":[{"type":"command","command":"bash '/home/jacocanete/.claude/hooks/herdr-agent-state.sh' session","timeout":10}]}]}
 }
