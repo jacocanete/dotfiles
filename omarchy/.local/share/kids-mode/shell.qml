@@ -178,16 +178,18 @@ ShellRoot {
 
         Keys.onPressed: event => {
           event.accepted = true
-          if (event.isAutoRepeat) return
+          // Checked on repeats too, so Q may go down before Ctrl and Shift.
           if (event.key === Qt.Key_Q && (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) {
             leave.start()
             return
           }
+          if (event.isAutoRepeat) return
           key(event)
         }
         Keys.onReleased: event => {
           event.accepted = true
-          if (!event.isAutoRepeat) leave.stop()
+          // Little hands on other keys must not cancel the hold.
+          if (!event.isAutoRepeat && [Qt.Key_Q, Qt.Key_Control, Qt.Key_Shift].includes(event.key)) leave.stop()
         }
 
         Timer { id: leave; interval: root.holdToLeave; onTriggered: Qt.quit() }
@@ -324,8 +326,9 @@ ShellRoot {
         Text {
           id: hint
           anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 40 }
-          text: leave.running ? "Keep holding…" : "Grown-ups: hold Ctrl + Shift + Q for 2 seconds to leave"
+          text: leave.running ? "Keep holding…" : "Grown-ups: hold Ctrl + Shift + Q for 2 seconds to leave\nStuck? Press Super + Ctrl + Alt + Shift + Q"
           color: "#8d8ab0"; font.pixelSize: 20
+          horizontalAlignment: Text.AlignHCenter
           opacity: leave.running || hintTime.running ? 1 : 0
           Behavior on opacity { NumberAnimation { duration: 600 } }
           Timer { id: hintTime; interval: 6000; running: true }
