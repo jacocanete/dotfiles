@@ -46,6 +46,15 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 ### UI references: Mobbin
 - Designing or critiquing UI: pull real-app precedent from the Mobbin MCP first. A single screen → `search_screens`; a component or page section → `search_sections`; a multi-screen journey (onboarding, checkout) → `search_flows`.
 
+### Panes, other agents, other machines: Herdr
+- Herdr is the terminal workspace on all three machines, and sessions usually run in one of its panes (`HERDR_ENV=1` confirms it). Run `herdr --skill` before your first control command: it is the current guide to syntax and IDs.
+- Long-running process the user may want to watch (dev server, log tail, test watcher) → a sibling pane opened with `--no-focus`, rather than a hidden background command. Wait for its readiness line with `herdr pane wait-output`.
+- Repository or machine that another agent may be using → `herdr agent list`, then `herdr agent read <pane>` to see what it is doing before you change shared state.
+- Work on another machine → `herdr --machine <label> ...` reaches its panes and agents (`home-dev`, `gaming-pc`, `probook`; `herdr machine list` shows the ones saved here). Plain one-off commands still go over `ssh`.
+- Second agent → start or prompt one only when the user asks; each one spends their usage.
+- Panes you did not create belong to the user or another agent: read them freely, and ask before typing into, moving or closing them. Close your own panes when their job is done.
+- Work in a pane survives a dropped connection or a detached client, so leave long jobs running there.
+
 ## Code
 - Match the patterns already in the file or module.
 - Use small, focused functions with early returns.
