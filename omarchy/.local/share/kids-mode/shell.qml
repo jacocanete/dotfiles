@@ -93,8 +93,10 @@ ShellRoot {
         }
 
         function burst(x, y, count) {
-          confetti.x = x; confetti.y = y
-          confetti.burst(count)
+          for (const emitter of [confetti, glow]) {
+            emitter.x = x; emitter.y = y
+            emitter.burst(count)
+          }
         }
 
         function ride(leftward) {
@@ -199,8 +201,10 @@ ShellRoot {
           size: 120; sizeVariation: 20; endSize: 20
           velocity: AngleDirection { angleVariation: 360; magnitude: 10 }
         }
+        // Every group gets exactly one ImageParticle: Qt crashes when two share a
+        // group that a burst makes bigger.
         ImageParticle {
-          system: system; groups: ["confetti"]
+          system: system; groups: ["glow"]
           source: "qrc:///particleresources/glowdot.png"
           color: "#ffffff"; redVariation: 0.8; greenVariation: 0.8; blueVariation: 0.8
         }
@@ -228,6 +232,16 @@ ShellRoot {
         Emitter {
           id: confetti
           system: system; group: "confetti"
+          enabled: false
+          lifeSpan: 1500; lifeSpanVariation: 500
+          size: 64; sizeVariation: 34; endSize: 10
+          velocity: AngleDirection { angleVariation: 360; magnitude: 320; magnitudeVariation: 200 }
+          acceleration: PointDirection { y: 330 }
+        }
+
+        Emitter {
+          id: glow
+          system: system; group: "glow"
           enabled: false
           lifeSpan: 1500; lifeSpanVariation: 500
           size: 64; sizeVariation: 34; endSize: 10
