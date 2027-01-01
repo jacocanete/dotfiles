@@ -14,8 +14,12 @@ The desktop and ProBook follow [Omarchy machines](#omarchy-machines); `home-dev`
 follows [its rebuild steps](#rebuild-home-dev-from-scratch).
 
 All three use the `main` branch. What differs between them is which packages they
-link, listed in `link.sh`: put a file in a package only the right machines link, and
-run `./link.sh` after adding or moving files.
+link, listed in `link.sh`: put a file in a package only the right machines link.
+
+After committing on any machine, run `dotfiles-sync`. It pushes `main`, then pulls and
+relinks on all three, and reports each one. Machines with uncommitted edits to the same
+files are skipped, and ones that are off catch up at the next sync. A new Claude skill
+also needs `setup-claude` on the Omarchy machines.
 
 ## Structure
 
@@ -34,7 +38,7 @@ package-name/
 |---------|-------------|
 | bash | Bash shell configuration |
 | zsh | Zsh shell configuration |
-| git | Git configuration and ignore patterns |
+| git | Git configuration, ignore patterns, and `dotfiles-sync` |
 | nvim | Neovim configuration |
 | kitty | Kitty terminal emulator |
 | yazi | Yazi file manager |

@@ -7,7 +7,7 @@ DOT=$(cd "$(dirname "$0")" && pwd)
 machine=${1:-}
 if [[ -z $machine ]]; then
   if [[ $(uname -n) == home-dev ]]; then machine=home-dev
-  elif command -v omarchy >/dev/null; then machine=omarchy
+  elif [[ -d /usr/share/omarchy ]]; then machine=omarchy
   fi
 fi
 

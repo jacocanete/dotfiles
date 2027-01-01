@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Push the dotfiles' main branch, then pull and relink it on every machine.
+# Commit first: uncommitted edits stay where they are. Safe to re-run.
+set -uo pipefail
+
+# uname -n, then how the other machines reach it.
+MACHINES=(
+  "home-dev home-server-dev"
+  "jacocanete-b550msteel 10.121.16.18"
+  "jacocanete-hp-probook445 10.121.16.127"
+)
+
+# enter_repo and update run on each machine, sent over ssh, so they use nothing
+# defined outside them.
+enter_repo() {
+  local dir
+  for dir in "${DOTFILES_DIR:-}" ~/dotfiles ~/Projects/jacocanete/dotfiles; do
+    [[ -n $dir && -e $dir/.git ]] && cd "$dir" && return
+  done
+  return 1
+}
+
+update() {
+  local url=${DOTFILES_URL:-https://github.com/jacocanete/dotfiles} before out
+  enter_repo || { echo "FAILED: no dotfiles folder"; return 1; }
+  [[ $(git branch --show-current) == main ]] || { echo "SKIPPED: not on main"; return 1; }
+  # The repository is public, so fetching over https needs no key or approval.
+  out=$(git fetch -q "$url" +main:refs/remotes/origin/main 2>&1) || { echo "FAILED to fetch: ${out##*$'\n'}"; return 1; }
+  before=$(git rev-parse --short HEAD)
+  if ! git merge-base --is-ancestor HEAD origin/main; then
+    git merge-base --is-ancestor origin/main HEAD && { echo "SKIPPED: has unpushed commits"; return 2; }
+    echo "SKIPPED: has commits that main lacks, and main has moved on; merge origin/main there"
+    return 1
+  fi
+  # Without --no-overwrite-ignore, git replaces ignored machine-local files silently.
+  out=$(LC_ALL=C git merge -q --ff-only --no-overwrite-ignore origin/main 2>&1) || {
+    case $out in
+      *"would be overwritten"*) echo "SKIPPED: uncommitted edits to files this updates" ;;
+      *) echo "FAILED to merge: $out" ;;
+    esac
+    return 1
+  }
+  out=$(./link.sh 2>&1) || { echo "FAILED to link: $out"; return 1; }
+  [[ $before == "$(git rev-parse --short HEAD)" ]] && echo "already up to date" || echo "updated $before to $(git rev-parse --short HEAD)"
+}
+
+main() {
+  local me failed=0 entry name host result status
+  me=$(uname -n)
+  enter_repo || { echo "$me: FAILED: no dotfiles folder"; return 1; }
+  result=$(update); status=$?
+  if ((status == 2)); then
+    git push -q origin main || { echo "$me: FAILED to push; nothing synced"; return 1; }
+    result=$(update); status=$?
+    result="pushed, $result"
+  fi
+  echo "$me: $result"
+  # Another machine must not move ahead of a problem here.
+  ((status == 0)) || return 1
+
+  for entry in "${MACHINES[@]}"; do
+    read -r name host <<<"$entry"
+    [[ $name == "$me" ]] && continue
+    result=$({ declare -f enter_repo update; echo update; } | timeout 60 ssh -o BatchMode=yes -o ConnectTimeout=5 "$host" bash -s 2>&1)
+    status=$?
+    case $status in
+      0) ;;
+      124) result="FAILED: timed out"; failed=1 ;;
+      # ssh also exits 255 when it is refused, which waiting will not fix.
+      255)
+        case $result in
+          *"timed out"* | *"No route to host"* | *"Connection refused"*) result="OFFLINE; it catches up at the next sync" ;;
+          *) result="FAILED over ssh: ${result##*$'\n'}"; failed=1 ;;
+        esac ;;
+      *) failed=1 ;;
+    esac
+    echo "$name: $result"
+  done
+  return "$failed"
+}
+
+[[ ${BASH_SOURCE[0]} != "$0" ]] || main

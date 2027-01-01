@@ -125,7 +125,8 @@ Then act on what you found:
 These rules load on three machines; `hostname` tells you which one you are on.
 - Desktop and ProBook: Omarchy (Arch, Hyprland), dotfiles in `~/Projects/jacocanete/dotfiles`. Desktop and system changes go through the `omarchy` skill.
 - `home-dev`: Ubuntu 24.04 VM where development runs, dotfiles in `~/dotfiles`.
-- All three share the dotfiles' `main` branch. A file reaches only the machines whose package list in `link.sh` includes its folder, so choose the folder by who needs it. Run `./link.sh` after adding or moving files.
+- All three share the dotfiles' `main` branch. A file reaches only the machines whose package list in `link.sh` includes its folder, so choose the folder by who needs it.
+- After committing to the dotfiles, offer to run `dotfiles-sync`. It pushes `main`, then pulls and relinks on all three machines, so it covers the push too. Relay every `SKIPPED`, `FAILED` or `OFFLINE` line.
 
 ## home-dev
 - `home-dev` is reached at `10.121.16.20` over ZTNet. On it, bind browser-facing dev servers to `0.0.0.0` or `10.121.16.20` and report URLs as `http://10.121.16.20:<port>`.

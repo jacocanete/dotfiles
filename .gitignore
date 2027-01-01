@@ -1,3 +1,5 @@
 git/.config/git/local
 opencode/.opencodereview/config.json
 claude/.config/coolify-mcp/credentials
+# The cf CLI caches the account ID and email here; this repository is public.
+.cloudflare/
