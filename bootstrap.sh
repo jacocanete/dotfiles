@@ -14,7 +14,7 @@ mkdir -p "$BIN" "$OPT" "$FNM_DIR"
 NODE=24.0.1
 FNM=1.38.1
 NVIM=0.11.5
-ZELLIJ=0.45.1
+HERDR=0.9.5
 LAZYGIT=0.62.2
 GH=2.100.0
 UV=0.12.19
@@ -37,7 +37,7 @@ NPM_GLOBALS=(
   wp-studio@1.20.0
 )
 # Desktop-only packages (kitty, localwp, mpd, rmpc) and bash stay off the VM.
-STOW_PACKAGES=(agents backup claude ddev git hindsight lazygit nvim opencode services ssh yazi zellij zsh)
+STOW_PACKAGES=(agents backup claude ddev git herdr hindsight lazygit nvim opencode services ssh yazi zsh)
 
 log() { printf '\n==> %s\n' "$*"; }
 
@@ -76,8 +76,8 @@ fi
 ln -sfn "$OPT/nvim/bin/nvim" "$BIN/nvim"
 ln -sfn /usr/bin/fdfind "$BIN/fd"
 
-fetch "$(gh_asset zellij-org/zellij "v$ZELLIJ" 'x86_64-unknown-linux-musl\.tar\.gz$')" "$tmp/zellij.tgz"
-tar -xzf "$tmp/zellij.tgz" -C "$BIN" zellij
+fetch "$(gh_asset herdrdev/herdr "v$HERDR" 'herdr-linux-x86_64$')" "$tmp/herdr"
+install -m 0755 "$tmp/herdr" "$BIN/herdr"
 fetch "$(gh_asset jesseduffield/lazygit "v$LAZYGIT" '[Ll]inux_x86_64\.tar\.gz$')" "$tmp/lazygit.tgz"
 tar -xzf "$tmp/lazygit.tgz" -C "$BIN" lazygit
 fetch "$(gh_asset cli/cli "v$GH" 'linux_amd64\.tar\.gz$')" "$tmp/gh.tgz"
@@ -112,6 +112,9 @@ log "stow dotfiles"
 # Before oh-my-zsh: its installer writes a template ~/.zshrc when none exists, which stow would refuse.
 # The guest keeps its own ~/.ssh/config, restored from backup, never the workstation one.
 stow --no-folding --restow --ignore='^/\.ssh' -d "$DOT" -t "$HOME" "${STOW_PACKAGES[@]}"
+# The hooks Claude and OpenCode report their state through live outside this repository.
+"$BIN/herdr" integration install claude
+"$BIN/herdr" integration install opencode
 systemctl --user daemon-reload
 
 log "oh-my-zsh and plugins"

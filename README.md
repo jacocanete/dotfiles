@@ -23,7 +23,7 @@ package-name/
 | nvim | Neovim configuration |
 | kitty | Kitty terminal emulator |
 | yazi | Yazi file manager |
-| zellij | Zellij terminal multiplexer |
+| herdr | Herdr terminal workspaces for coding agents |
 | mpd | Music Player Daemon |
 | rmpc | Rust MPD Client |
 | ssh | SSH client configuration and development VM launcher |
@@ -117,8 +117,8 @@ home-dev
 ```
 
 Arguments are passed to SSH as a remote command, for example `home-dev uptime`.
-With Zellij 0.45.1 or newer, input automatically routes into the remote session.
-Press `Ctrl-g`, `o`, then `]` to return to the local session.
+Logins open Herdr. Its shortcuts start with `Ctrl+Space`; `Ctrl+Space`, then `d`
+detaches and leaves everything running.
 
 Upload a local screenshot or other file to the guest with:
 
@@ -215,9 +215,9 @@ sudo iptables -S DOCKER-USER
 
 The phone connects with Termius to `jacocanete@10.121.16.20` using key
 authentication, with Mosh enabled for the host. Mosh keeps the terminal alive
-across network changes and sleep. `.zshrc` attaches phone logins to a
-`phone` Zellij session with the compact layout, no pane frames, and the
-simplified UI, so work also survives a lost Mosh session. The guest accepts
+across network changes and sleep. `.zshrc` opens the same
+Herdr session as the desktop, in its narrow layout, so work also survives a lost
+Mosh session. The guest accepts
 only public-key SSH logins.
 
 Use `ssh home-server-dev-recovery` if ZTNet or UFW configuration needs repair.
@@ -254,36 +254,7 @@ installs a `systemd-resolved` split-DNS service, verifies the pinned DDEV CA
 fingerprint, updates Fedora's trust store, and tests the site. Normal internet
 DNS remains unchanged because only `~dev.test` is routed through `home-dev`.
 
-### Zellij and OpenCode Web on `home-dev`
-
-Open `https://zellij.dev.test` or `https://opencode.dev.test` from an approved
-ZeroTier client. These names require the running DDEV Traefik router and its
-local CA trusted on the client. Fedora installs it with `setup-ddev-client`;
-Android needs its CA installed separately. Traefik terminates trusted client
-TLS and proxies WebSockets to the two host services.
-
-Zellij Web is token-authenticated. Create a token only from a private terminal;
-Zellij prints it once and retains only its native token database entry:
-
-```bash
-zellij web --create-token --token-name home-dev
-zellij web --list-tokens
-zellij web --revoke-token home-dev
-```
-
-Use a new token after revocation. Never save tokens in dotfiles, units, shell
-history, or logs. The service itself needs no token. Deploy both services and
-DDEV routes with:
-
-```bash
-stow --no-folding --restow --dir="$HOME/dotfiles" --target="$HOME" zellij opencode ddev
-sudo install -o root -g root -m 0640 \
-  "$HOME/dotfiles/ssh/.local/share/home-dev/ufw-after.rules" /etc/ufw/after.rules
-sudo ufw reload
-ddev poweroff && ddev start --all
-systemctl --user daemon-reload
-systemctl --user enable --now zellij-web.service opencode-web.service
-```
+### Host services behind the DDEV router
 
 A root-owned `ddev-router-firewall` reconciler inspects the live
 `ddev-router` container and authorizes its current `ddev_default` address only
@@ -314,61 +285,6 @@ sudo systemctl enable --now ddev-router-firewall.service \
   ddev-router-firewall-events.service \
   ddev-router-firewall-reconcile.timer
 sudo ufw reload
-```
-
-Router Compose changes such as the retained DDEV CA mount require `ddev poweroff`
-then `ddev start --all`; ordinary DDEV project starts only push dynamic routes.
-
-Inspect or restart Zellij Web with:
-
-```bash
-systemctl --user status zellij-web.service
-systemctl --user restart zellij-web.service
-zellij web --status --ip 10.121.16.20 --port 8082
-```
-
-Roll back the clean hostnames with `systemctl --user disable --now
-zellij-web.service`, remove the tracked DDEV route and router override, restow
-`ddev`, reload UFW after restoring its prior rules, then `ddev poweroff && ddev
-start --all`. Direct OpenCode remains available at `http://10.121.16.20:4096`
-for the approved clients and phone while the service is running.
-
-The OpenCode service starts with
-the VM and retries until the guest's ZeroTier address is ready. It binds only to
-`10.121.16.20`; do not change it to `0.0.0.0`, enable mDNS, or expose the port
-through a public proxy.
-
-This endpoint uses ZTNet, source-scoped UFW rules, and OpenCode V2's built-in
-authentication. An approved client can use OpenCode to read files and run
-commands as the guest user. The phone also reaches Traefik HTTPS and VM DNS;
-the desktop and ProBook retain broader development access.
-
-Deploy and enable the tracked service inside the guest:
-
-```bash
-stow --no-folding --restow --dir="$HOME/dotfiles" --target="$HOME" opencode
-sudo loginctl enable-linger "$USER"
-systemctl --user daemon-reload
-systemctl --user enable --now opencode-web.service
-```
-
-`--no-folding` keeps systemd's machine-local enablement link outside the
-dotfiles repository. The service adds the FNM path, optionally loads the
-guest-only `~/.secrets` file for MCP credentials, and keeps OpenCode V2's
-built-in Web authentication enabled.
-
-Inspect or restart it with:
-
-```bash
-systemctl --user status opencode-web.service
-journalctl --user-unit opencode-web.service
-systemctl --user restart opencode-web.service
-```
-
-Disable remote OpenCode access without changing the firewall rule with:
-
-```bash
-systemctl --user disable --now opencode-web.service
 ```
 
 ### OpenCode and Hindsight
