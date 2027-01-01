@@ -2,7 +2,7 @@
   "env": {
     "ENABLE_TOOL_SEARCH": "true",
     "MCP_TIMEOUT": "60000",
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/dotfiles/claude-mods/gitbutler-pane"
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/dotfiles/claude-mods/gitbutler-pane:~/dotfiles/claude-mods/whats-next"
   },
   "model": "opus",
   "statusLine": {
