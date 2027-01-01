@@ -5,6 +5,20 @@
     "CLAUDE_CODE_PLUGIN_DIRS": "~/dotfiles/claude-mods/gitbutler-pane:~/dotfiles/claude-mods/whats-next"
   },
   "model": "opus",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/home/jacocanete/.claude/hooks/herdr-agent-state.sh' session",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
   "statusLine": {
     "type": "command",
     "command": "bash \"/home/jacocanete/.claude/statusline-command.sh\" \"/home/jacocanete/.claude/ponytail-statusline.sh\" \"/home/jacocanete/.claude/hooks/caveman-statusline.sh\""
@@ -15,13 +29,14 @@
     "frontend-design@claude-plugins-official": true,
     "ponytail@ponytail": true,
     "posthog@anthropic-plugin-directory": true,
-    "posthog@claude-plugins-official": true,
+    "posthog@claude-plugins-official": false,
     "humanizer@humanizer": true,
     "impeccable@impeccable": true,
     "caveman@caveman": true,
     "clay@clay-plugins": true,
     "claude-seo@agricidaniel-claude-seo": true,
-    "hallmark@hallmark": true
+    "hallmark@hallmark": true,
+    "cc-plugin-you-should-know@builtin": true
   },
   "extraKnownMarketplaces": {
     "context7-marketplace": {
@@ -132,6 +147,5 @@
       "**Org-specific CLIs**: None configured",
       "routine actions under this repo's own working directory are the only ones considered in-scope; no other checkout (e.g. `~/dotfiles`) is covered since its org/host isn't corroborated in this repo's own facts"
     ]
-  },
-  "hooks": {"SessionStart":[{"matcher":"^(startup|resume|clear|compact|fork)$","hooks":[{"type":"command","command":"bash '/home/jacocanete/.claude/hooks/herdr-agent-state.sh' session","timeout":10}]}]}
+  }
 }
