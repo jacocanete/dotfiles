@@ -13,6 +13,10 @@ Personal configuration files managed with [GNU Stow](https://www.gnu.org/softwar
 The desktop and ProBook follow [Omarchy machines](#omarchy-machines); `home-dev`
 follows [its rebuild steps](#rebuild-home-dev-from-scratch).
 
+All three use the `main` branch. What differs between them is which packages they
+link, listed in `link.sh`: put a file in a package only the right machines link, and
+run `./link.sh` after adding or moving files.
+
 ## Structure
 
 Each directory is a stow package that mirrors the home directory structure:
@@ -38,7 +42,8 @@ package-name/
 | herdr | Herdr terminal workspaces for coding agents |
 | mpd | Music Player Daemon |
 | rmpc | Rust MPD Client |
-| ssh | SSH client configuration and development VM launcher |
+| ssh | SSH client configuration and the `home-dev` launcher, for the desktop and ProBook |
+| home-dev | Files `home-dev` itself installs: apt sources, firewall, and DNS |
 | omarchy | Omarchy on the desktop and ProBook: shortcuts, menu, bar widget, theme hook, bash, and SSH client overrides |
 | ddev | Private DNS and HTTPS trust setup for DDEV sites on `home-dev` |
 | localwp | Local WP desktop entry |
@@ -76,7 +81,7 @@ git clone https://github.com/jacocanete/dotfiles ~/dotfiles
 ```
 
 `bootstrap.sh` installs the third-party apt repositories tracked under
-`ssh/.local/share/home-dev/apt/`, the packages in `packages-home-dev.txt`, and
+`home-dev/.local/share/home-dev/apt/`, the packages in `packages-home-dev.txt`, and
 the release binaries pinned at the top of the script. `restore.sh`, which the
 wizard calls, restores the latest snapshots and starts the services.
 
@@ -89,19 +94,13 @@ journalctl --user -u home-dev-backup
 set -a; . ~/.config/restic/env; set +a; restic snapshots --latest 1
 ```
 
-Volumes are copied while their containers are paused, which gives
-crash-consistent database copies.
-
 ## Usage
 
-### Install all packages
+### Link this machine's packages
 
 ```bash
-cd ~/dotfiles
-stow */
+./link.sh
 ```
-
-Leave out `omarchy` or `bash`: both own `~/.bashrc`.
 
 ### Omarchy machines
 
@@ -112,7 +111,7 @@ defaults, so back up and remove the files it replaces before stowing:
 ```bash
 sudo pacman -S stow zellij kitty npm
 cd ~/Projects/jacocanete/dotfiles
-stow --no-folding --target="$HOME" omarchy kitty zellij ssh git ddev nvim
+./link.sh
 setup-ddev-client
 ```
 
@@ -269,7 +268,7 @@ sudo ufw allow in on ztazsqtda4 from 10.121.16.132 to 10.121.16.20 port 60000:61
 sudo ufw allow in on enp1s0 from 192.168.122.1 to any port 22 proto tcp comment 'libvirt host recovery SSH'
 sudo ufw route allow in on ztazsqtda4 from 10.121.16.18 comment 'desktop to containers'
 sudo ufw route allow in on ztazsqtda4 from 10.121.16.127 comment 'ProBook to containers'
-sudo install -o root -g root -m 0640 ~/dotfiles/ssh/.local/share/home-dev/ufw-after.rules /etc/ufw/after.rules
+sudo install -o root -g root -m 0640 ~/dotfiles/home-dev/.local/share/home-dev/ufw-after.rules /etc/ufw/after.rules
 sudo ufw --force enable
 ```
 
@@ -333,7 +332,7 @@ The matching UFW rule allows only that address on the DDEV bridge to host TCP
 `4096` and `8082`. The phone's separate `DOCKER-USER` exception permits only
 the original host HTTPS port to reach the Docker-published Traefik router.
 
-Install the root artifacts after stowing `ssh`, then enable their service and
+Install the root artifacts after linking `home-dev`, then enable their service and
 backstop timer:
 
 ```bash

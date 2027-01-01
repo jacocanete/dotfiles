@@ -23,8 +23,7 @@ echo "==> trust the restored DDEV CA locally"
 mkcert -install
 
 echo "==> re-link dotfiles over restored files"
-stow --no-folding --restow --ignore='^/\.ssh' -d "$DOT" -t "$HOME" \
-  agents backup claude ddev git herdr lazygit nvim opencode services ssh yazi zsh
+"$DOT/link.sh" home-dev
 
 echo "==> services"
 systemctl --user daemon-reload

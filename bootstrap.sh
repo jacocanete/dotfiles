@@ -4,7 +4,7 @@
 set -euo pipefail
 
 DOT=$(cd "$(dirname "$0")" && pwd)
-APT_SRC=$DOT/ssh/.local/share/home-dev/apt
+APT_SRC=$DOT/home-dev/.local/share/home-dev/apt
 BIN=$HOME/.local/bin
 OPT=$HOME/.local/opt
 FNM_DIR=$HOME/.local/share/fnm
@@ -34,8 +34,6 @@ NPM_GLOBALS=(
   vscode-langservers-extracted@4.10.0
   wp-studio@1.20.0
 )
-# Desktop-only packages (kitty, localwp, mpd, rmpc) and bash stay off the VM.
-STOW_PACKAGES=(agents backup claude ddev git herdr lazygit nvim opencode services ssh yazi zsh)
 
 log() { printf '\n==> %s\n' "$*"; }
 
@@ -108,8 +106,8 @@ PATH=$NODE_BIN:$PATH "$NODE_BIN/npm" install -g "${NPM_GLOBALS[@]}"
 
 log "stow dotfiles"
 # Before oh-my-zsh: its installer writes a template ~/.zshrc when none exists, which stow would refuse.
-# The guest keeps its own ~/.ssh/config, restored from backup, never the workstation one.
-stow --no-folding --restow --ignore='^/\.ssh' -d "$DOT" -t "$HOME" "${STOW_PACKAGES[@]}"
+# Named explicitly: rebuild-wizard.sh sets the hostname later.
+"$DOT/link.sh" home-dev
 # The hooks Claude and OpenCode report their state through live outside this repository.
 "$BIN/herdr" integration install claude
 "$BIN/herdr" integration install opencode
