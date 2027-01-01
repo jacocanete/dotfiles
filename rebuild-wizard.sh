@@ -310,7 +310,7 @@ claude mcp get coolify >/dev/null 2>&1 || claude mcp add-json coolify -s user \
 pause
 
 stage "Restore state from backup"
-say "Restores ~/Sites, ~/Projects, app state, secrets, and every Docker volume, then"
+say "Restores ~/Sites, ~/Projects, app state and secrets, then"
 say "starts the diagnostics service and the backup timer."
 if confirm "Restore the latest snapshot now? It overwrites files in place."; then
   "$DOT/restore.sh"

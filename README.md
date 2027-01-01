@@ -40,7 +40,7 @@ package-name/
 The dotfiles hold the recipe; restic on Backblaze B2 holds the state the recipe
 cannot regenerate: all of `$HOME` minus the caches and toolchains listed in
 `backup/.config/restic/excludes` (app state and auth, secrets files, and the
-DDEV mkcert CA), plus the retired Hindsight Docker volume.
+DDEV mkcert CA). Docker volumes are not backed up.
 `~/Projects`, `~/Sites`, and site databases are not backed up: push
 repositories to their remotes, and re-clone or re-pull sites after a rebuild.
 Hand-made secrets also live off-box as Bitwarden secure notes, one per file,
