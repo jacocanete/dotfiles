@@ -205,6 +205,32 @@ _existing() {
   printf '%s' "${line#*=}"
 }
 
+# as_root "Why" COMMAND... runs one command as root. On an Omarchy desktop the
+# password or fingerprint is asked for in its popup; elsewhere sudo asks here.
+as_root() {
+  local why="$1" rc=0; shift
+  if [[ -n "${WAYLAND_DISPLAY:-}" && -z "${SSH_CONNECTION:-}" ]] &&
+    command -v omarchy-shell >/dev/null 2>&1 && command -v pkexec >/dev/null 2>&1; then
+    printf '  %s↗ approve in the popup:%s %s\n' "$GREEN" "$RESET" "$why"
+    omarchy-shell -q omarchy.polkit expect "$*" "$why" >/dev/null 2>&1 || true
+    pkexec "$@" || rc=$?
+  else
+    unlock_sudo "$why"
+    sudo "$@" || rc=$?
+  fi
+  return "$rc"
+}
+
+# unlock_sudo "Why" asks for the password up front, for a script that calls sudo
+# itself. sudo can only ask in the terminal, so say what is about to happen.
+unlock_sudo() {
+  sudo -n true 2>/dev/null && return 0
+  printf '\n  %s%s%s\n' "$BOLD" "$1" "$RESET"
+  printf '  %sTouch the fingerprint sensor if you have one set up, or type your password.%s\n\n' "$DIM" "$RESET"
+  sudo -p "  Password: " -v || return 1
+  printf '  %s✓%s Unlocked\n' "$GREEN" "$RESET"
+}
+
 # ask KEY "Prompt" reads a value into $KEY. Offers the existing .env value as
 # a default on re-runs (Enter keeps it). Visible input (non-secret).
 ask() {
