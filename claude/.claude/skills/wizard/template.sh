@@ -41,6 +41,18 @@ WRITTEN_ENV=()    # KEYs written to ENV_FILE this run
 WRITTEN_SECRET=() # secret NAMEs set this run
 SKIPPED=()        # things we couldn't do (e.g. gh missing)
 
+# Where a waiting launcher reads this run's result; empty when nobody waits.
+# Not exported, so a wizard started from this one can't report in its place.
+WIZARD_RESULT="${WIZARD_RESULT:-}"
+export -n WIZARD_RESULT
+
+# _record "line" adds to the result. Written as it happens, so it survives a
+# killed window, and never fails: the launcher may be gone. No secret values.
+_record() {
+  [[ -n "$WIZARD_RESULT" ]] || return 0
+  { printf '  %s\n' "$1" >>"$WIZARD_RESULT/log"; } 2>/dev/null || true
+}
+
 # _clear wipes the terminal so only the current step is on screen. No-op when
 # output isn't a terminal, so piped logs stay readable.
 _clear() {
@@ -56,6 +68,42 @@ _remote() {
   [[ "${HERDR_ENV:-}" == 1 && "$(uname)" == Linux && -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]
 }
 
+# _opened "where" ends the launcher: at once, or with WIZARD_WAIT=1 when the
+# wizard ends, printing its result and exiting with its status.
+_opened() {
+  local pid="" code="" tries=0
+  printf '  %s↗%s The wizard is open in %s.\n' "$GREEN" "$RESET" "$1"
+  [[ -n "$WIZARD_RESULT" ]] || exit 0
+
+  until [[ -s "$WIZARD_RESULT/pid" ]]; do
+    if (( ++tries > 60 )); then
+      printf '\nWizard result: never started (no window after 30 seconds)\n'
+      exit 1
+    fi
+    sleep 0.5
+  done
+  read -r pid <"$WIZARD_RESULT/pid"
+  # The process check catches a window that was closed or killed.
+  until [[ -e "$WIZARD_RESULT/finished" || -s "$WIZARD_RESULT/exit" ]] || ! kill -0 "$pid" 2>/dev/null; do
+    sleep 0.5
+  done
+
+  if [[ -e "$WIZARD_RESULT/finished" ]]; then
+    code=0
+    printf '\nWizard result: finished\n'
+  else
+    [[ ! -s "$WIZARD_RESULT/exit" ]] || read -r code <"$WIZARD_RESULT/exit"
+    case "$code" in
+      130)    printf '\nWizard result: cancelled (Ctrl-C)\n' ;;
+      ""|129) code=129; printf '\nWizard result: cancelled (window closed)\n' ;;
+      0)      code=1; printf '\nWizard result: ended early, without reaching finish\n' ;;
+      *)      printf '\nWizard result: failed (exit %s)\n' "$code" ;;
+    esac
+  fi
+  [[ ! -f "$WIZARD_RESULT/log" ]] || cat "$WIZARD_RESULT/log"
+  exit "$code"
+}
+
 # _herdr_pane COMMAND runs the wizard in a new pane below this one and exits.
 # Returns when Herdr can't, so the wizard runs here instead.
 _herdr_pane() {
@@ -69,27 +117,37 @@ _herdr_pane() {
     herdr pane close "$pane" >/dev/null 2>&1 || true
     return 0
   fi
-  printf '  %s↗%s The wizard is open in the pane below.\n' "$GREEN" "$RESET"
-  exit 0
+  _opened "the pane below"
 }
 
 # _own_window: on an Omarchy desktop, run the wizard in a floating window of its
 # own, or on a server inside Herdr in a pane of its own, and leave this terminal
-# free. WIZARD_INLINE=1 keeps it here instead.
+# free. WIZARD_INLINE=1 keeps it here instead. WIZARD_WAIT=1 makes this terminal
+# wait for the result, so an agent can run it in the background and be woken.
 _own_window() {
   [[ -z "${WIZARD_WINDOW:-}" && -z "${WIZARD_INLINE:-}" ]] || return 0
   [[ -f "$0" ]] || return 0
-  local launcher=omarchy-launch-floating-terminal-with-presentation cmd
+  local launcher=omarchy-launch-floating-terminal-with-presentation cmd runner
+  runner='exec bash "$@"'
+  if [[ -n "${WIZARD_WAIT:-}" ]]; then
+    WIZARD_RESULT=$(mktemp -d)
+    trap 'rm -rf -- "$WIZARD_RESULT"' EXIT
+    # Notes the exit status from outside, so a trap in the stages can't lose it.
+    # Without the folder the launcher has given up, so a late window stops here.
+    # shellcheck disable=SC2016
+    runner='echo $$ >"$WIZARD_RESULT/pid" || exit 1; trap : INT; bash "$@"; code=$?; '
+    # shellcheck disable=SC2016
+    runner+='{ echo "$code" >"$WIZARD_RESULT/exit"; } 2>/dev/null; exit "$code"'
+  fi
   # The window starts elsewhere with its own environment: pass on what matters.
-  printf -v cmd '%q ' env -C "$PWD" WIZARD_WINDOW=1 ENV_FILE="$ENV_FILE" PATH="$PATH" \
-    bash "$(realpath "$0")" "$@"
+  printf -v cmd '%q ' env -C "$PWD" WIZARD_WINDOW=1 WIZARD_RESULT="$WIZARD_RESULT" \
+    ENV_FILE="$ENV_FILE" PATH="$PATH" bash -c "$runner" wizard "$(realpath "$0")" "$@"
   if _remote; then _herdr_pane "$cmd"; return 0; fi
   [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v "$launcher" >/dev/null 2>&1 || return 0
   # finish shows its own closing line, so only a failure needs the launcher's.
   "$launcher" "$cmd && exit" >/dev/null 2>&1 </dev/null &
   disown
-  printf '  %s↗%s The wizard is open in its own window.\n' "$GREEN" "$RESET"
-  exit 0
+  _opened "its own window"
 }
 
 # _logo clears the screen, with Omarchy's logo on top in a window of its own.
@@ -127,6 +185,7 @@ banner() {
 stage() {
   _clear
   _STAGE_INDEX=$((_STAGE_INDEX + 1))
+  _record "stage $_STAGE_INDEX of $TOTAL_STAGES: $1"
   printf '\n  '; _dots
   printf '%sStage %s of %s%s\n' "$DIM" "$_STAGE_INDEX" "$TOTAL_STAGES" "$RESET"
   printf '\n  %s%s%s%s\n\n' "$BOLD" "$BLUE" "$1" "$RESET"
@@ -179,11 +238,13 @@ confirm() {
     printf '\n'
     gum confirm "$1" --default=false || rc=$?
     if (( rc == 130 )); then exit 130; fi
-    return "$rc"
+  else
+    printf '  %s? %s [y/N] ' "$YELLOW" "$1$RESET"
+    read -r reply || true
+    [[ "$reply" =~ ^[Yy] ]] || rc=1
   fi
-  printf '  %s? %s [y/N] ' "$YELLOW" "$1$RESET"
-  read -r reply || true
-  [[ "$reply" =~ ^[Yy] ]]
+  if (( rc == 0 )); then _record "confirmed: $1"; else _record "declined: $1"; fi
+  return "$rc"
 }
 
 # choose KEY "Prompt" OPTION... lets the human pick one option into $KEY.
@@ -206,6 +267,7 @@ choose() {
   fi
   printf '  %s✓%s %s %s%s%s\n' "$GREEN" "$RESET" "$prompt" "$BOLD" "$picked" "$RESET"
   printf -v "$key" '%s' "$picked"
+  _record "answer $key: $picked"
 }
 
 # spin "Message" COMMAND... runs a slow command behind a spinner. Its output is
@@ -224,6 +286,7 @@ spin() {
     printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$title"
   else
     printf '  %s✗ %s%s\n' "$RED" "$title" "$RESET"
+    _record "command failed (exit $rc): $title"
     sed 's/^/    /' "$out"
   fi
   rm -f "$out"
@@ -274,6 +337,7 @@ ask() {
     [[ -z "$input" ]] && input="$current"
     printf '  %s✓%s %s %s%s%s\n' "$GREEN" "$RESET" "$prompt" "$BOLD" "$input" "$RESET"
     printf -v "$key" '%s' "$input"
+    _record "answer $key: ${input:-(empty)}"
     return
   fi
   if [[ -n "$current" ]]; then
@@ -284,19 +348,22 @@ ask() {
   read -r input || true
   [[ -z "$input" && -n "$current" ]] && input="$current"
   printf -v "$key" '%s' "$input"
+  _record "answer $key: ${input:-(empty)}"
 }
 
 # ask_secret KEY "Prompt" is like ask, but input is hidden.
 ask_secret() {
-  local key="$1" prompt="$2" current input="" hint="" rc=0
+  local key="$1" prompt="$2" current input="" hint="" state="empty" rc=0
   current=$(_existing "$key" || true)
   if [[ -n "$GUM" ]]; then
     [[ -n "$current" ]] && hint="Enter keeps the saved one"
     input=$(gum input --password --header "$prompt" --prompt "› " --placeholder "$hint" --char-limit 0) || rc=$?
     if (( rc == 130 )); then exit 130; fi
     [[ -z "$input" ]] && input="$current"
+    [[ -z "$input" ]] || state="provided"
     printf '  %s✓%s %s %s%s%s\n' "$GREEN" "$RESET" "$prompt" "$DIM" "${input:+hidden}" "$RESET"
     printf -v "$key" '%s' "$input"
+    _record "secret $key: $state"
     return
   fi
   if [[ -n "$current" ]]; then
@@ -307,7 +374,9 @@ ask_secret() {
   read -rs input || true
   printf '\n'
   [[ -z "$input" && -n "$current" ]] && input="$current"
+  [[ -z "$input" ]] || state="provided"
   printf -v "$key" '%s' "$input"
+  _record "secret $key: $state"
 }
 
 # write_env KEY VALUE upserts KEY=VALUE into ENV_FILE (creates it; replaces
@@ -320,6 +389,7 @@ write_env() {
   printf '%s=%s\n' "$key" "$value" >> "$tmp"
   mv "$tmp" "$ENV_FILE"
   WRITTEN_ENV+=("$key")
+  _record "wrote $key to $ENV_FILE"
   printf '  %s✓ wrote%s %s → %s\n' "$GREEN" "$RESET" "$key" "$ENV_FILE"
 }
 
@@ -330,11 +400,13 @@ set_secret() {
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     if printf '%s' "$value" | gh secret set "$name" >/dev/null 2>&1; then
       WRITTEN_SECRET+=("$name")
+      _record "set GitHub secret $name"
       printf '  %s✓ set%s GitHub secret %s\n' "$GREEN" "$RESET" "$name"
       return
     fi
   fi
   SKIPPED+=("GitHub secret $name (set it manually: gh secret set $name)")
+  _record "skipped GitHub secret $name: gh not ready"
   warn "skipped GitHub secret $name: gh not ready; set it later"
 }
 
@@ -343,16 +415,20 @@ set_var() {
   local name="$1" value="$2"
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     if gh variable set "$name" --body "$value" >/dev/null 2>&1; then
+      _record "set GitHub variable $name"
       printf '  %s✓ set%s GitHub variable %s\n' "$GREEN" "$RESET" "$name"
       return
     fi
   fi
   SKIPPED+=("GitHub variable $name")
+  _record "skipped GitHub variable $name: gh not ready"
   warn "skipped GitHub variable $name, gh not ready; set it later"
 }
 
 # finish clears, then shows a closing summary of everything configured.
 finish() {
+  # Releases a waiting launcher now, not when the closing key is pressed.
+  [[ -z "$WIZARD_RESULT" ]] || { : >"$WIZARD_RESULT/finished"; } 2>/dev/null || true
   _logo
   printf '\n  %s%s✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
   (( ${#WRITTEN_ENV[@]} ))    && note "wrote ${#WRITTEN_ENV[@]} value(s) to $ENV_FILE: ${WRITTEN_ENV[*]}"
@@ -370,6 +446,14 @@ finish() {
 }
 
 _own_window "$@"
+
+# No window could open for a waiting agent. Never run the stages in its own shell:
+# the prompts would hang there, or read as empty and blank out saved values.
+if [[ -n "${WIZARD_WAIT:-}" ]] && [[ -z "${WIZARD_WINDOW:-}" || ! -t 0 ]]; then
+  printf 'Wizard result: never started (no window could open here)\n'
+  printf '  ask the user to run: bash %q\n' "$(realpath "$0")"
+  exit 1
+fi
 
 # ──────────────────────────────────────────────────────────────────────────
 # STAGES: author this section. One stage() per step the human takes.
