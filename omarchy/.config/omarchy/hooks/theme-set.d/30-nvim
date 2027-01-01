@@ -1,0 +1,10 @@
+#!/bin/bash
+# Give Neovim on this machine the new colors; open editors recolor themselves.
+# Same file `home-dev theme` writes on the VM (see nvim's colorscheme.lua).
+colors=$HOME/.local/state/omarchy/current/theme/colors.toml
+dir=$HOME/.local/share/home-dev-client
+[[ -f $colors ]] || exit 0
+mkdir -p "$dir"
+python3 -I -c '
+import json, sys, tomllib
+print(json.dumps(tomllib.load(open(sys.argv[1], "rb"))))' "$colors" >"$dir/colors.tmp" && mv "$dir/colors.tmp" "$dir/colors.json"
