@@ -1,5 +1,6 @@
 {
   "env": {
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/Projects/jacocanete/dotfiles/claude-mods/whats-next",
     "ENABLE_TOOL_SEARCH": "true",
     "MCP_TIMEOUT": "60000"
   },
