@@ -49,7 +49,7 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 ### Panes, other agents, other machines: Herdr
 - Herdr is the terminal workspace on all three machines, and sessions usually run in one of its panes (`HERDR_ENV=1` confirms it). Run `herdr --skill` before your first control command: it is the current guide to syntax and IDs.
 - Long-running process the user may want to watch (dev server, log tail, test watcher) → a sibling pane opened with `--no-focus`, rather than a hidden background command. Wait for its readiness line with `herdr pane wait-output`.
-- Repository or machine that another agent may be using → `herdr agent list`, then `herdr agent read <pane>` to see what it is doing before you change shared state.
+- Another agent's work → `herdr agent list`, then `herdr agent read <pane>`. Working alongside other agents, below, says when to look.
 - Work on another machine → `herdr --machine <label> ...` reaches its panes and agents (`home-dev`, `gaming-pc`, `probook`; `herdr machine list` shows the ones saved here). Plain one-off commands still go over `ssh`.
 - Second agent → start or prompt one only when the user asks; each one spends their usage.
 - Panes you did not create belong to the user or another agent: read them freely, and ask before typing into, moving or closing them. Close your own panes when their job is done.
@@ -109,6 +109,17 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 - Use `but move` for branch stacking and restacking. Do not recreate branches to simulate stacking.
 - For stacked branches, create pull requests with `but pr`, not `gh`, so GitButler keeps the right PR base branches and stack metadata.
 <!-- gitbutler-agent-setup:end -->
+
+## Working alongside other agents
+Before your first edit in a repository, find out who else is in it:
+- Inside Herdr (`HERDR_ENV=1`), run `herdr agent list` and look for another agent whose `cwd` is in the repository. `herdr agent read <pane>` shows its task and files.
+- Everywhere, check for uncommitted changes you did not make. They belong to the user or another agent, possibly one Herdr cannot see, such as a desktop app session.
+
+Then act on what you found:
+- **Nobody else** → carry on.
+- **Different files, GitButler repository** → carry on, on your own GitButler branch. The folder, dependencies and dev server are still shared, so a failing build may come from the other agent's half-finished work.
+- **Same files or generated output** → stop before editing and ask the user whether to wait, stack one branch on the other, or use a separate worktree.
+- **Repository without GitButler** (`but status` says `Setup required`, as in the dotfiles) → one agent edits at a time, so ask the user before editing. Use plain `git` there, and commit by path (`git commit -- <paths>`) so another session's changes stay out. Turning GitButler on or off (`but setup`, `but teardown`) is the user's decision.
 
 ## Machines
 These rules load on three machines; `hostname` tells you which one you are on.
