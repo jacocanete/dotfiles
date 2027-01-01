@@ -34,7 +34,6 @@
   "home-dev.projects": {"icon":"󰉋","label":"Projects","action":"~/.local/bin/home-dev pick"},
   "home-dev.sites": {"icon":"󰖟","label":"Sites","action":"~/.local/bin/home-dev sites"},
   "home-dev.terminal": {"icon":"󰆍","label":"Terminal","action":"omarchy-launch-tui --app-id=org.omarchy.home-dev.dev --title=home-dev ~/.local/bin/home-dev"},
-  "home-dev.opencode": {"icon":"󰚩","label":"OpenCode","action":"omarchy-launch-webapp https://opencode.dev.test"},
   "home-dev.files": {"icon":"󰉖","label":"Files","action":"~/.local/bin/home-dev files"},
   "home-dev.start": {"icon":"󰐥","label":"Start VM","action":"~/.local/bin/home-dev start","when":"[ \"$(~/.local/bin/home-dev status)\" = off ]"},
 

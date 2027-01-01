@@ -1,10 +1,10 @@
 #!/bin/bash
 # home-dev: use the development VM as part of the Omarchy desktop.
 #
-#   home-dev                 open the "dev" zellij session, reconnecting if it drops
-#   home-dev open <path>     open a project's own session (path relative to ~ on the VM)
-#   home-dev pick            choose a project from the Omarchy menu, open or focus its window
-#   home-dev another         open a second window in the focused window's project
+#   home-dev                 open Herdr on the VM, reconnecting if it drops
+#   home-dev open <path>     the same, in a project's workspace (path relative to ~ on the VM)
+#   home-dev pick            choose a project from the Omarchy menu, go to its workspace
+#   home-dev another         open another tab in the workspace on screen
 #   home-dev sites           choose a DDEV site, start it if needed, open it as an app
 #   home-dev files           browse the VM's files in the file manager
 #   home-dev send <file>     upload a file to ~/Uploads, copy its remote path
@@ -17,7 +17,8 @@ SERVER=home-server TARGET=home-server-dev
 REMOTE_DIR=.local/share/home-dev-client
 SERVER_IP=10.121.16.22 TARGET_IP=10.121.16.20
 CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/home-dev
-ZELLIJ='$HOME/.local/bin/zellij'
+HERDR='$HOME/.local/bin/herdr'
+CLASS=org.omarchy.home-dev.dev
 
 say() { printf 'home-dev: %s\n' "$*" >&2; }
 # Desktop actions have no terminal, so they report through a notification.
@@ -53,32 +54,40 @@ import json, sys, tomllib
 print(json.dumps(tomllib.load(open(sys.argv[1], "rb"))))' "$theme/colors.toml") || return 1
   [[ $data == "$(cat "$CACHE/theme" 2>/dev/null)" ]] && return 0
   ssh -o BatchMode=yes -o ConnectTimeout=5 $TARGET "mkdir -p ~/.claude/themes ~/$REMOTE_DIR && cd ~/$REMOTE_DIR &&
-    printf 'layout {\n    pane\n}\n' > plain.kdl &&
     IFS= read -r claude && IFS= read -r colors &&
     printf '%s\n' \"\$claude\" > claude.tmp && mv claude.tmp ~/.claude/themes/omarchy.json &&
     printf '%s\n' \"\$colors\" > colors.tmp && mv colors.tmp colors.json" <<<"$data" &&
     mkdir -p "$CACHE" && printf '%s\n' "$data" >"$CACHE/theme"
 }
 
-# Attach to a zellij session; come back to it if the connection drops.
+# Go to a project's workspace on the VM, making it on the first visit.
+goto_workspace() {
+  local remote
+  printf -v remote 'dir=$HOME/%q label=%q herdr=%s' "$1" "$2" "$HERDR"
+  ssh -o BatchMode=yes -o ConnectTimeout=5 $TARGET "$remote"'
+    [ -d "$dir" ] || { echo "no such folder: $dir" >&2; exit 1; }
+    "$herdr" status server | grep -q "^status: running" || { setsid -f "$herdr" server >/dev/null 2>&1 </dev/null; sleep 2; }
+    id=$("$herdr" workspace list | jq -r --arg l "$label" "first(.result.workspaces[] | select(.label == \$l) | .workspace_id) // empty") || exit 1
+    if [ -n "$id" ]; then "$herdr" workspace focus "$id"
+    else "$herdr" workspace create --cwd "$dir" --label "$label" --focus; fi' >/dev/null
+}
+
+# Attach to Herdr on the VM; come back to it if the connection drops.
 attach() {
-  local dir=$1 session=$2 rc started remote look
-  # The ansi theme uses the terminal's own colors, so zellij follows Omarchy's
-  # theme. Project windows also drop its bars and frames: Hyprland has the windows.
-  look='--theme ansi'
-  [[ $session == dev ]] || look+=" --pane-frames false --default-layout \$HOME/$REMOTE_DIR/plain.kdl"
-  printf -v remote 'cd -- "$HOME"/%q 2>/dev/null; exec %s attach --create %q options %s' "$dir" "$ZELLIJ" "$session" "${look//\\/}"
+  local path=${1:-} rc started
   # Marks the window so kitty's paste keys know it is on home-dev.
   printf '\e]1337;SetUserVar=home_dev=MQ==\a'
   while true; do
     ensure_up || { say "can't reach the VM; retrying (Ctrl-C to stop)"; sleep 3; continue; }
     push_theme
+    [[ -z $path ]] || goto_workspace "$path" "$(session_name "$path")" || say "could not open $path"
+    path= # a reconnect returns to whatever was on screen
     started=$SECONDS
-    ssh -t $TARGET "$remote"; rc=$?
+    herdr --remote $TARGET; rc=$?
     # The dropped session can leave mouse tracking and the alternate screen on.
     printf '\e[?1000l\e[?1002l\e[?1003l\e[?1006l\e[?1004l\e[?2004l\e[?1049l\e[?25h\e[<u'
-    ((rc == 255)) || return $rc
-    ((SECONDS - started >= 5)) || { say "could not sign in (is 1Password unlocked?)"; return $rc; }
+    ((rc != 0)) || return 0
+    ((SECONDS - started >= 5)) || { say "could not connect (is 1Password unlocked?)"; return $rc; }
     say "connection lost, reconnecting (Ctrl-C to stop)"
     sleep 2
   done
@@ -103,35 +112,28 @@ session_name() {
   printf '%s' "${base//[^A-Za-z0-9_.-]/-}"
 }
 
-# Focus the project's window if there is one, else open it.
+window_address() { hyprctl clients -j | jq -r --arg c "$CLASS" 'first(.[] | select(.class == $c) | .address) // empty'; }
+
+# Show the project in the Herdr window if it is open, else open the window there.
 open_window() {
-  local path=$1 session class addr
-  session=${2:-$(session_name "$path")}
-  class="org.omarchy.home-dev.$session"
-  addr=$(hyprctl clients -j | jq -r --arg c "$class" 'first(.[] | select(.class == $c) | .address) // empty')
+  local path=$1 addr
+  addr=$(window_address)
   if [[ -n $addr ]]; then
+    goto_workspace "$path" "$(session_name "$path")" || die "Couldn't open ${path##*/} on the server"
     hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
   else
-    exec setsid omarchy-launch-tui --app-id="$class" --title="${path##*/}" "$HOME/.local/bin/home-dev" open "$path" "$session"
+    exec setsid omarchy-launch-tui --app-id="$CLASS" --title="Server" "$HOME/.local/bin/home-dev" open "$path"
   fi
 }
 
-# Another window in the focused window's project, with a session of its own. A
-# session left behind by a closed window is picked up again before making a new one.
+# Another tab in the workspace on screen, in its project's folder.
 another() {
-  local class session p base n=2
-  class=$(hyprctl activewindow -j | jq -r .class)
-  [[ $class == org.omarchy.home-dev.* && $class != *.dev ]] || { pick; return; }
-  session=${class#org.omarchy.home-dev.}
-  while IFS= read -r p; do
-    base=$(session_name "$p")
-    if [[ $session == "$base" || $session =~ ^"$base"\+[0-9]+$ ]]; then
-      while hyprctl clients -j | jq -e --arg c "org.omarchy.home-dev.$base+$n" 'any(.[]; .class == $c)' >/dev/null; do ((n++)); done
-      open_window "$p" "$base+$n"
-      return
-    fi
-  done < <(grep -F -- "$(sed 's/+[0-9]*$//' <<<"${session##*-}")" "$CACHE/projects")
-  pick
+  [[ $(hyprctl activewindow -j | jq -r .class) == "$CLASS" ]] || { pick; return; }
+  ssh -o BatchMode=yes -o ConnectTimeout=5 $TARGET "herdr=$HERDR"'
+    id=$("$herdr" workspace list | jq -r "first(.result.workspaces[] | select(.focused) | .workspace_id) // empty")
+    [ -n "$id" ] || exit 1
+    dir=$("$herdr" pane list --workspace "$id" | jq -r "first(.result.panes[].cwd) // empty")
+    "$herdr" tab create --workspace "$id" --cwd "${dir:-$HOME}" --focus' >/dev/null || die "Couldn't open a tab on the server"
 }
 
 pick() {
@@ -250,8 +252,8 @@ paste() {
 }
 
 case ${1:-} in
-"") attach "" dev ;;
-open) [[ $# == [23] ]] || die "usage: home-dev open <path>"; attach "$2" "${3:-$(session_name "$2")}" ;;
+"") attach ;;
+open) [[ $# == 2 ]] || die "usage: home-dev open <path>"; attach "$2" ;;
 another) another ;;
 theme) port_open $TARGET_IP && push_theme ;;
 pick) pick ;;

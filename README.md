@@ -167,15 +167,16 @@ After stowing the `ssh` package, start the VM if needed and connect with:
 home-dev
 ```
 
-It attaches to the `dev` Zellij session and reconnects if the connection drops.
+It opens Herdr on the VM, with a workspace per project, and reconnects if the
+connection drops.
 Any other arguments run as a remote command, for example `home-dev uptime`.
 On Omarchy it also opens projects, DDEV sites, and the VM's files from the
 desktop (`Super+D`, or the server icon in the bar); `home-dev --help` lists the
 subcommands. Pasting an image into a `home-dev` window in kitty uploads it and
 pastes its path.
 
-With Zellij 0.45.1 or newer, input automatically routes into the remote session.
-Press `Ctrl-g`, `o`, then `]` to return to the local session.
+Herdr's shortcuts start with `Ctrl+Space`; `Ctrl+Space`, then `d` detaches and
+leaves everything running.
 
 Upload a local screenshot or other file to the guest with:
 

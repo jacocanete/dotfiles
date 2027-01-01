@@ -29,7 +29,7 @@
 
 -- home-dev: the development VM (see `home-dev --help`)
 o.bind("SUPER + D", "home-dev projects", "~/.local/bin/home-dev pick")
-o.bind("SUPER + SHIFT + D", "Another window in this home-dev project", "~/.local/bin/home-dev another")
+o.bind("SUPER + SHIFT + D", "Another tab in this home-dev project", "~/.local/bin/home-dev another")
 
 -- Hold F9 to dictate instead of Right Alt, which zellij needs (Alt + H/J/K/L...)
 hl.unbind("ALT + Alt_R")
