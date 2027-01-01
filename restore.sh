@@ -13,7 +13,6 @@ UNITS=(9router headroom-default home-dev-diagnostics home-dev-backup.timer)
 
 echo "==> stop services so they cannot write over restored state"
 systemctl --user stop "${UNITS[@]}" opendesign 2>/dev/null || true
-docker compose -f "$HOME/.config/hindsight/compose.yaml" down 2>/dev/null || true
 
 echo "==> files"
 # Snapshots hold absolute paths, so restoring at / puts everything back in place.
@@ -41,12 +40,11 @@ restic snapshots --tag volume --host home-dev --latest 1 --json |
 
 echo "==> re-link dotfiles over restored files"
 stow --no-folding --restow --ignore='^/\.ssh' -d "$DOT" -t "$HOME" \
-  agents backup claude ddev git herdr hindsight lazygit nvim opencode services ssh yazi zsh
+  agents backup claude ddev git herdr lazygit nvim opencode services ssh yazi zsh
 
 echo "==> services"
-# The compose stacks join DDEV's router network, which only exists once a DDEV project has started.
+# The File Browser stack joins DDEV's router network, which only exists once a DDEV project has started.
 docker network inspect ddev_default >/dev/null 2>&1 || docker network create ddev_default >/dev/null
-docker compose -f "$HOME/.config/hindsight/compose.yaml" up -d
 docker compose -f "$HOME/.config/filebrowser/docker-compose.yaml" up -d
 systemctl --user daemon-reload
 systemctl --user enable "${UNITS[@]}"

@@ -38,7 +38,7 @@ NPM_GLOBALS=(
   wp-studio@1.20.0
 )
 # Desktop-only packages (kitty, localwp, mpd, rmpc) and bash stay off the VM.
-STOW_PACKAGES=(agents backup claude ddev git herdr hindsight lazygit nvim opencode services ssh yazi zsh)
+STOW_PACKAGES=(agents backup claude ddev git herdr lazygit nvim opencode services ssh yazi zsh)
 
 log() { printf '\n==> %s\n' "$*"; }
 
