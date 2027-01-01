@@ -19,6 +19,19 @@ else
   BOLD=""; DIM=""; RESET=""; BLUE=""; GREEN=""; YELLOW=""; RED=""
 fi
 
+# gum draws nicer prompts where it's installed; everything works without it.
+# On Omarchy it takes the current theme's colors.
+GUM=""
+if [[ -t 0 && -t 1 ]] && command -v gum >/dev/null 2>&1; then
+  GUM=1
+  # shellcheck disable=SC1090
+  if command -v omarchy-restart-gum >/dev/null 2>&1; then source "$(command -v omarchy-restart-gum)" || true; fi
+  # Line gum up with the two-space margin of everything else. confirm already
+  # indents itself by one, except for its key hints, so those are left out.
+  export GUM_CONFIRM_PADDING="0 1" GUM_CONFIRM_SHOW_HELP=false
+  export GUM_CHOOSE_PADDING="0 2" GUM_INPUT_PADDING="0 2" GUM_SPIN_PADDING="0 2"
+fi
+
 # Author sets this at the top of the stages section.
 TOTAL_STAGES=0
 
@@ -35,12 +48,75 @@ _clear() {
   if command -v tput >/dev/null 2>&1; then tput clear; else printf '\033[2J\033[3J\033[H'; fi
 }
 
+# _remote: true when the human's browser is on another machine than this shell.
+# A Herdr server can outlive the SSH login that started it, so a Linux pane
+# without a display counts too.
+_remote() {
+  [[ -n "${SSH_CONNECTION:-}" ]] && return 0
+  [[ "${HERDR_ENV:-}" == 1 && "$(uname)" == Linux && -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]
+}
+
+# _herdr_pane COMMAND runs the wizard in a new pane below this one and exits.
+# Returns when Herdr can't, so the wizard runs here instead.
+_herdr_pane() {
+  local pane
+  [[ "${HERDR_ENV:-}" == 1 && -n "${HERDR_PANE_ID:-}" ]] || return 0
+  command -v herdr >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
+  pane=$(herdr pane split --pane "$HERDR_PANE_ID" --direction down --ratio 0.4 --cwd "$PWD" --focus |
+    jq -er '.result.pane.pane_id') || return 0
+  # The pane closes when the wizard succeeds and stays open to show a failure.
+  if ! herdr pane run "$pane" "$1 && exit" >/dev/null; then
+    herdr pane close "$pane" >/dev/null 2>&1 || true
+    return 0
+  fi
+  printf '  %s↗%s The wizard is open in the pane below.\n' "$GREEN" "$RESET"
+  exit 0
+}
+
+# _own_window: on an Omarchy desktop, run the wizard in a floating window of its
+# own, or on a server inside Herdr in a pane of its own, and leave this terminal
+# free. WIZARD_INLINE=1 keeps it here instead.
+_own_window() {
+  [[ -z "${WIZARD_WINDOW:-}" && -z "${WIZARD_INLINE:-}" ]] || return 0
+  [[ -f "$0" ]] || return 0
+  local launcher=omarchy-launch-floating-terminal-with-presentation cmd
+  # The window starts elsewhere with its own environment: pass on what matters.
+  printf -v cmd '%q ' env -C "$PWD" WIZARD_WINDOW=1 ENV_FILE="$ENV_FILE" PATH="$PATH" \
+    bash "$(realpath "$0")" "$@"
+  if _remote; then _herdr_pane "$cmd"; return 0; fi
+  [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v "$launcher" >/dev/null 2>&1 || return 0
+  # finish shows its own closing line, so only a failure needs the launcher's.
+  "$launcher" "$cmd && exit" >/dev/null 2>&1 </dev/null &
+  disown
+  printf '  %s↗%s The wizard is open in its own window.\n' "$GREEN" "$RESET"
+  exit 0
+}
+
+# _logo clears the screen, with Omarchy's logo on top in a window of its own.
+_logo() {
+  _clear
+  local logo="${OMARCHY_PATH:-/usr/share/omarchy}/logo.txt"
+  if [[ -n "${WIZARD_WINDOW:-}" && -f "$logo" ]]; then
+    printf '%s\n' "$GREEN"
+    sed 's/^/  /' "$logo"
+    printf '%s\n' "$RESET"
+  fi
+}
+
+# _dots shows progress: one dot per stage, filled up to the current one.
+_dots() {
+  local i
+  for (( i = 1; i <= TOTAL_STAGES; i++ )); do
+    if (( i <= _STAGE_INDEX )); then printf '%s●%s ' "$BLUE" "$RESET"; else printf '%s○%s ' "$DIM" "$RESET"; fi
+  done
+}
+
 # banner "Title" shows the opening frame: what this wizard does.
 banner() {
-  _clear
-  printf '\n%s%s  %s%s\n' "$BOLD" "$BLUE" "$1" "$RESET"
-  printf '%s  %s stages%s\n\n' "$DIM" "$TOTAL_STAGES" "$RESET"
-  printf '%s  You drive the browser; this wizard tells you exactly what to do and\n' "$DIM"
+  _logo
+  printf '\n  %s%s%s%s\n' "$BOLD" "$BLUE" "$1" "$RESET"
+  printf '  %s%s stages%s\n\n' "$DIM" "$TOTAL_STAGES" "$RESET"
+  printf '  %sYou drive the browser; this wizard tells you exactly what to do and\n' "$DIM"
   printf '  captures the values you copy back. Stop any time with Ctrl-C and re-run\n'
   printf '  later, since it remembers values already saved.%s\n' "$RESET"
   pause "Ready to start?"
@@ -51,8 +127,9 @@ banner() {
 stage() {
   _clear
   _STAGE_INDEX=$((_STAGE_INDEX + 1))
-  printf '\n%s%s▸ Stage %s/%s · %s%s\n' \
-    "$BOLD" "$BLUE" "$_STAGE_INDEX" "$TOTAL_STAGES" "$1" "$RESET"
+  printf '\n  '; _dots
+  printf '%sStage %s of %s%s\n' "$DIM" "$_STAGE_INDEX" "$TOTAL_STAGES" "$RESET"
+  printf '\n  %s%s%s%s\n\n' "$BOLD" "$BLUE" "$1" "$RESET"
 }
 
 # say "..." prints a plain instruction line.
@@ -62,9 +139,14 @@ step() { printf '  %s•%s %s\n' "$BLUE" "$RESET" "$1"; }
 note() { printf '  %s%s%s\n' "$DIM" "$1" "$RESET"; }
 warn() { printf '  %s⚠ %s%s\n' "$YELLOW" "$1" "$RESET"; }
 
-# open_url URL opens it in the human's browser, cross-platform incl. WSL.
+# open_url URL opens it in the human's browser, cross-platform incl. WSL. From a
+# remote machine it shows the link: Herdr opens a Ctrl+click on the human's side.
 open_url() {
   local url="$1"
+  if _remote; then
+    printf '  %s↗ Ctrl+click to open%s %s\n' "$GREEN" "$RESET" "$url"
+    return 0
+  fi
   printf '  %s↗ opening%s %s\n' "$GREEN" "$RESET" "$url"
   { if   command -v wslview     >/dev/null 2>&1; then wslview "$url"
     elif command -v explorer.exe >/dev/null 2>&1; then explorer.exe "$url"
@@ -76,16 +158,76 @@ open_url() {
 
 # pause "msg" waits for the human to confirm they've done the manual part.
 pause() {
+  local rc
+  if [[ -n "$GUM" ]]; then
+    printf '\n'
+    while true; do
+      rc=0
+      gum confirm "${1:-Done with this step?}" --affirmative "Continue" --negative "" || rc=$?
+      # Esc and n land here as 1; there is nothing to say no to, so ask again.
+      if (( rc == 130 )); then exit 130; elif (( rc != 1 )); then return 0; fi
+    done
+  fi
   printf '  %s%s%s ' "$DIM" "${1:-Press Enter to continue}" "$RESET"
   read -r _ || true
 }
 
 # confirm "question" is a y/N gate; returns success on yes.
 confirm() {
-  local reply=""
-  printf '  %s? %s [y/N] ' "$YELLOW" "$1"
+  local reply="" rc=0
+  if [[ -n "$GUM" ]]; then
+    printf '\n'
+    gum confirm "$1" --default=false || rc=$?
+    if (( rc == 130 )); then exit 130; fi
+    return "$rc"
+  fi
+  printf '  %s? %s [y/N] ' "$YELLOW" "$1$RESET"
   read -r reply || true
   [[ "$reply" =~ ^[Yy] ]]
+}
+
+# choose KEY "Prompt" OPTION... lets the human pick one option into $KEY.
+choose() {
+  local key="$1" prompt="$2" picked="" i rc=0; shift 2
+  if [[ -n "$GUM" ]]; then
+    while [[ -z "$picked" ]]; do
+      rc=0
+      picked=$(gum choose --header "$prompt" "$@") || rc=$?
+      if (( rc == 130 )); then exit 130; fi
+    done
+  else
+    printf '  %s%s%s\n' "$BOLD" "$prompt" "$RESET"
+    for (( i = 1; i <= $#; i++ )); do printf '    %s) %s\n' "$i" "${!i}"; done
+    while [[ -z "$picked" ]]; do
+      printf '  Number: '
+      read -r i || exit 1
+      if [[ "$i" =~ ^[0-9]{1,3}$ ]] && (( 10#$i >= 1 && 10#$i <= $# )); then i=$((10#$i)); picked="${!i}"; fi
+    done
+  fi
+  printf '  %s✓%s %s %s%s%s\n' "$GREEN" "$RESET" "$prompt" "$BOLD" "$picked" "$RESET"
+  printf -v "$key" '%s' "$picked"
+}
+
+# spin "Message" COMMAND... runs a slow command behind a spinner. Its output is
+# shown only if it fails, and it can't ask anything.
+spin() {
+  local title="$1" out rc=0; shift
+  out=$(mktemp)
+  if [[ -n "$GUM" && "$(type -t "$1")" == file ]]; then
+    # shellcheck disable=SC2016
+    gum spin --title "$title" -- bash -c 'out=$1; shift; "$@" >"$out" 2>&1' _ "$out" "$@" || rc=$?
+  else
+    printf '  %s… %s%s\n' "$DIM" "$title" "$RESET"
+    "$@" >"$out" 2>&1 </dev/null || rc=$?
+  fi
+  if (( rc == 0 )); then
+    printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$title"
+  else
+    printf '  %s✗ %s%s\n' "$RED" "$title" "$RESET"
+    sed 's/^/    /' "$out"
+  fi
+  rm -f "$out"
+  return "$rc"
 }
 
 # _existing KEY: current value of KEY in ENV_FILE, if any.
@@ -95,11 +237,45 @@ _existing() {
   printf '%s' "${line#*=}"
 }
 
+# as_root "Why" COMMAND... runs one command as root. On an Omarchy desktop the
+# password or fingerprint is asked for in its popup; elsewhere sudo asks here.
+as_root() {
+  local why="$1" rc=0; shift
+  if [[ -n "${WAYLAND_DISPLAY:-}" && -z "${SSH_CONNECTION:-}" ]] &&
+    command -v omarchy-shell >/dev/null 2>&1 && command -v pkexec >/dev/null 2>&1; then
+    printf '  %s↗ approve in the popup:%s %s\n' "$GREEN" "$RESET" "$why"
+    omarchy-shell -q omarchy.polkit expect "$*" "$why" >/dev/null 2>&1 || true
+    pkexec "$@" || rc=$?
+  else
+    unlock_sudo "$why"
+    sudo "$@" || rc=$?
+  fi
+  return "$rc"
+}
+
+# unlock_sudo "Why" asks for the password up front, for a script that calls sudo
+# itself. sudo can only ask in the terminal, so say what is about to happen.
+unlock_sudo() {
+  sudo -n true 2>/dev/null && return 0
+  printf '\n  %s%s%s\n' "$BOLD" "$1" "$RESET"
+  printf '  %sTouch the fingerprint sensor if you have one set up, or type your password.%s\n\n' "$DIM" "$RESET"
+  sudo -p "  Password: " -v || return 1
+  printf '  %s✓%s Unlocked\n' "$GREEN" "$RESET"
+}
+
 # ask KEY "Prompt" reads a value into $KEY. Offers the existing .env value as
 # a default on re-runs (Enter keeps it). Visible input (non-secret).
 ask() {
-  local key="$1" prompt="$2" current input
+  local key="$1" prompt="$2" current input="" rc=0
   current=$(_existing "$key" || true)
+  if [[ -n "$GUM" ]]; then
+    input=$(gum input --header "$prompt" --prompt "› " --placeholder "" --char-limit 0 --value "$current") || rc=$?
+    if (( rc == 130 )); then exit 130; fi
+    [[ -z "$input" ]] && input="$current"
+    printf '  %s✓%s %s %s%s%s\n' "$GREEN" "$RESET" "$prompt" "$BOLD" "$input" "$RESET"
+    printf -v "$key" '%s' "$input"
+    return
+  fi
   if [[ -n "$current" ]]; then
     printf '  %s%s%s %s[Enter keeps current]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$RESET"
   else
@@ -112,8 +288,17 @@ ask() {
 
 # ask_secret KEY "Prompt" is like ask, but input is hidden.
 ask_secret() {
-  local key="$1" prompt="$2" current input
+  local key="$1" prompt="$2" current input="" hint="" rc=0
   current=$(_existing "$key" || true)
+  if [[ -n "$GUM" ]]; then
+    [[ -n "$current" ]] && hint="Enter keeps the saved one"
+    input=$(gum input --password --header "$prompt" --prompt "› " --placeholder "$hint" --char-limit 0) || rc=$?
+    if (( rc == 130 )); then exit 130; fi
+    [[ -z "$input" ]] && input="$current"
+    printf '  %s✓%s %s %s%s%s\n' "$GREEN" "$RESET" "$prompt" "$DIM" "${input:+hidden}" "$RESET"
+    printf -v "$key" '%s' "$input"
+    return
+  fi
   if [[ -n "$current" ]]; then
     printf '  %s%s%s %s[Enter keeps current]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$RESET"
   else
@@ -168,8 +353,8 @@ set_var() {
 
 # finish clears, then shows a closing summary of everything configured.
 finish() {
-  _clear
-  printf '\n%s%s  ✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
+  _logo
+  printf '\n  %s%s✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
   (( ${#WRITTEN_ENV[@]} ))    && note "wrote ${#WRITTEN_ENV[@]} value(s) to $ENV_FILE: ${WRITTEN_ENV[*]}"
   (( ${#WRITTEN_SECRET[@]} )) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
   if (( ${#SKIPPED[@]} )); then
@@ -177,7 +362,14 @@ finish() {
     for s in "${SKIPPED[@]}"; do note "  - $s"; done
   fi
   printf '\n'
+  if [[ -n "${WIZARD_WINDOW:-}" && -t 0 ]]; then
+    while read -rsn 1 -t 0.1 _; do :; done   # drop keys typed ahead
+    printf '  %sPress any key to close%s ' "$DIM" "$RESET"
+    read -rsn 1 _ || true
+  fi
 }
+
+_own_window "$@"
 
 # ──────────────────────────────────────────────────────────────────────────
 # STAGES: author this section. One stage() per step the human takes.

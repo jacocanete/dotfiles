@@ -15,6 +15,7 @@ NODE=24.0.1
 FNM=1.38.1
 NVIM=0.11.5
 HERDR=0.9.5
+GUM=2.0.2
 LAZYGIT=0.62.2
 GH=2.100.0
 UV=0.12.19
@@ -78,6 +79,8 @@ ln -sfn /usr/bin/fdfind "$BIN/fd"
 
 fetch "$(gh_asset herdrdev/herdr "v$HERDR" 'herdr-linux-x86_64$')" "$tmp/herdr"
 install -m 0755 "$tmp/herdr" "$BIN/herdr"
+fetch "$(gh_asset charmbracelet/gum "v$GUM" 'Linux_x86_64\.tar\.gz$')" "$tmp/gum.tgz"
+tar -xzf "$tmp/gum.tgz" -C "$tmp" && install -m 0755 "$tmp"/gum_*/gum "$BIN/gum"
 fetch "$(gh_asset jesseduffield/lazygit "v$LAZYGIT" '[Ll]inux_x86_64\.tar\.gz$')" "$tmp/lazygit.tgz"
 tar -xzf "$tmp/lazygit.tgz" -C "$BIN" lazygit
 fetch "$(gh_asset cli/cli "v$GH" 'linux_amd64\.tar\.gz$')" "$tmp/gh.tgz"
