@@ -22,22 +22,6 @@ echo "==> trust the restored DDEV CA locally"
 # Clients already trust this CA; a regenerated one would break every dev.test certificate.
 mkcert -install
 
-echo "==> docker volumes"
-restic snapshots --tag volume --host home-dev --latest 1 --json |
-  jq -r '.[].paths[0]' | sort -u |
-  while read -r path; do
-    vol=$(basename "$path" .tar)
-    # Never extract over live data: an existing volume means it was restored or recreated already.
-    if docker volume inspect "$vol" >/dev/null 2>&1; then
-      echo "skip $vol: volume exists (docker volume rm it to restore again)"
-      continue
-    fi
-    docker volume create "$vol" >/dev/null
-    restic dump --tag volume --host home-dev --path "$path" latest "$path" |
-      docker run --rm -i -v "$vol:/v" alpine:3.20 tar -C /v -xf -
-    echo "restored $vol"
-  done
-
 echo "==> re-link dotfiles over restored files"
 stow --no-folding --restow --ignore='^/\.ssh' -d "$DOT" -t "$HOME" \
   agents backup claude ddev git herdr lazygit nvim opencode services ssh yazi zsh
