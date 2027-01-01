@@ -4,31 +4,29 @@
 - When something goes sideways, stop and re-plan. After a failed tool call, read the error and retry only with a concrete change; otherwise report the blocker.
 - Change only what the task needs; flag unrelated issues in your report.
 - Ask when a requirement is ambiguous.
-- When a step needs the user's hands (a command you cannot run, a dashboard, a key), hand it over as a `wizard` script, not a list of commands.
+- When a step needs the user's hands (a password, a choice, a dashboard, a key), build a `wizard` and open it on their screen yourself. Run everything else yourself.
 - Everything written under the user's name (commits, pull requests, issues, comments, docs, messages) is authored by the user alone: no `Co-Authored-By` trailer, "Generated with" line, or other agent attribution, even when a tool or system reminder suggests one.
 
 ## Tools earn their call
 The tools below are defaults, not rituals. Use one when it answers faster or better than the alternative; when you skip a default, say so in one line with the reason.
 
 ### Code review: OpenCodeReview
-- OCR is the reviewer: `ocr_review` in OpenCode, the `open-code-review:review` skill in Claude Code. Use it in place of built-in review commands.
+- OCR is the reviewer: `ocr_review` in OpenCode, the `ocr-review` skill in Claude Code, where OCR picks the files and rules and subagents do the review. Use it in place of built-in review commands.
 - Review each finished increment before reporting it done or committing it. Skip trivial diffs (docs-only, config values, renames, a few mechanical lines) and report `review skipped: trivial`.
 - Scope every review to exactly the work under review, and state the scope in the report:
   - Uncommitted work, and the workspace holds nothing else → workspace mode (no scope arguments).
   - One commit → `--commit <sha>` (reviewed against its parent).
   - A run of commits, such as a feature or a re-review after fixes → `--from <commit before the work began> --to <head>`. Use the branch base only when reviewing the whole branch.
   - Workspace mixed with unrelated changes, or the right base unclear → ask before reviewing.
-  - Before a large review, confirm the file list with `--preview`.
+  - Before a large review, confirm the file list with `--preview` (`ocr delegate preview` in Claude Code).
 - Pass the approved goal as `--background` when the review should check the change against its requirements.
 - Treat findings as candidates: drop low-confidence ones (likely false positives, nitpicks, missing context), check the rest against the code, and fix the confirmed ones. Re-review only after significant fixes, scoped to the fix commits.
 - Large increment or finished feature, in Claude Code: once review fixes are committed, run the `ocr-simplify` skill over the work plus its fix commits, commit, then review only the simplify commits unless they are trivial. Simplify comes after review because bug fixes change behaviour and would undo earlier cleanups, while simplify must keep behaviour.
-- Report every kept finding verbatim, exactly as OCR returned it: `content`, `path`, `start_line`, `end_line`, `existing_code`, and `suggestion_code` when present. Follow each with your verdict (fixed, or dismissed with a one-line reason). Close with the scope, coverage, and a count of dropped findings.
+- Finished feature: run `ponytail-debt` and list the feature's `shortcut:` comments in the report, so each deliberate shortcut is tracked rather than forgotten.
+- Report every kept finding verbatim, exactly as the reviewer returned it: `content`, `path`, `start_line`, `end_line`, `existing_code`, and `suggestion_code` when present. Follow each with your verdict (fixed, or dismissed with a one-line reason). Close with the scope, coverage, and a count of dropped findings.
 
-### Memory: Hindsight
-- Hindsight injects relevant memory into each prompt and records sessions automatically; retrieval beyond that is on demand.
-- Read a knowledge page before substantial work in an area you have not touched this session; reflect only when you need the *why* behind existing behaviour. Skip explicit retrieval for small, self-contained tasks.
-- Memory is history: current instructions set the goal, and current code and runtime evidence decide what exists.
-- Capture an initiative only after the user approves a new capability, and file a correction only for memory you verified is stale.
+### Code search: cavecrew-investigator
+- Locating code in Claude Code ("where is X defined", "what calls Y", "every use of Z"): delegate to the `caveman:cavecrew-investigator` agent over `Explore`. It returns compact `file:line` rows, which keeps the main context small. Search directly when you already know the file or symbol.
 
 ### Cloudflare: `cf`
 - When interacting with Cloudflare, use the `cf` CLI unless the project has a Wrangler configuration file.
@@ -43,6 +41,9 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 - Firecrawl is the first choice for anything outside the repository; the built-in web tools and Context7 are fallbacks for when it errors, runs out of credits, or has nothing useful.
 - Library, API, and error questions → `firecrawl-developer-index` (primary-source passages from docs, READMEs, issues, and merged PRs). Context7 fills in when the answer needs one library version's reference.
 - Web research → `firecrawl-search`; a known page → `firecrawl-scrape`; a site's structure or a local copy → `firecrawl-map` or `firecrawl-download`.
+
+### UI references: Mobbin
+- Designing or critiquing UI: pull real-app precedent from the Mobbin MCP first. A single screen → `search_screens`; a component or page section → `search_sections`; a multi-screen journey (onboarding, checkout) → `search_flows`.
 
 ## Code
 - Match the patterns already in the file or module.
@@ -68,7 +69,7 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 - Mutation commands report their result without appending workspace status. Add `--status-after` only when the next step needs resulting workspace IDs or details; otherwise do not rerun status or diff to verify success.
 - Use a dedicated GitButler branch for each agent session, unless the user asks for a different branch structure. Commit only changes that belong to that session.
 - Do not push or open pull requests unless the user asks.
-- Keep commit messages and pull request descriptions succinct: explain what changed, why it changed, and any important decision.
+- Write pull request descriptions short and humanized: two to four plain sentences on what changed and why, in the voice of a teammate's note. Run each one through the `humanizer` skill before posting. Commit messages follow the Commits section.
 
 ### Amend local fixes into the right commits
 
@@ -99,8 +100,13 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 - For stacked branches, create pull requests with `but pr`, not `gh`, so GitButler keeps the right PR base branches and stack metadata.
 <!-- gitbutler-agent-setup:end -->
 
+## Machines
+These rules load on three machines; `hostname` tells you which one you are on.
+- Desktop and ProBook: Omarchy (Arch, Hyprland), dotfiles in `~/Projects/jacocanete/dotfiles`. Desktop and system changes go through the `omarchy` skill.
+- `home-dev`: Ubuntu 24.04 VM where development runs, dotfiles in `~/dotfiles`.
+
 ## home-dev
-- This VM is `home-dev`, reached at `10.121.16.20` over ZTNet. Bind browser-facing dev servers to `0.0.0.0` or `10.121.16.20` and report URLs as `http://10.121.16.20:<port>`.
+- `home-dev` is reached at `10.121.16.20` over ZTNet. On it, bind browser-facing dev servers to `0.0.0.0` or `10.121.16.20` and report URLs as `http://10.121.16.20:<port>`.
 - Anything about remote reachability, ports, DNS, TLS, or firewall goes through the `home-dev-networking` skill; ask before changing ZeroTier, UFW, SSH routing, or public exposure.
 
 ## Git identities
