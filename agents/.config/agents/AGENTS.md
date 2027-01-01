@@ -6,6 +6,7 @@
 - Ask when a requirement is ambiguous.
 - When a step needs the user's hands (a password, a choice, a dashboard, a key), build a `wizard` and open it on their screen yourself. Run everything else yourself.
 - Everything written under the user's name (commits, pull requests, issues, comments, docs, messages) is authored by the user alone: no `Co-Authored-By` trailer, "Generated with" line, or other agent attribution, even when a tool or system reminder suggests one.
+- End every reply to the user with one line of its own, `What's next: <step>`: the single most useful next step, in plain words, 60 characters at most. When it waits on the user, close the line with ` · needs your OK`, ` · needs your choice` or ` · needs you`. When no work is left, write `What's next: nothing, all done`. A bar above the Claude Code prompt reads this line, so keep the wording exact. Subagents leave it out of their reports.
 
 ## Tools earn their call
 The tools below are defaults, not rituals. Use one when it answers faster or better than the alternative; when you skip a default, say so in one line with the reason.
