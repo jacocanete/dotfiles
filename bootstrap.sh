@@ -21,11 +21,11 @@ GH=2.100.0
 UV=0.12.19
 CLOUDFLARED=2026.9.3
 RESTIC=0.18.1
-CLAUDE=2.1.300
-HEADROOM=0.39.1
+CLAUDE=2.1.358
+HEADROOM=0.41.0
 NPM_GLOBALS=(
   9router@0.5.123
-  @alibaba-group/open-code-review@1.13.0
+  @alibaba-group/open-code-review@1.15.6
   @hubspot/cli@8.15.0
   @openai/codex@0.154.0
   @opencode/cli@2.0.22
@@ -38,7 +38,7 @@ NPM_GLOBALS=(
   wp-studio@1.20.0
 )
 # Desktop-only packages (kitty, localwp, mpd, rmpc) and bash stay off the VM.
-STOW_PACKAGES=(agents backup claude ddev git herdr hindsight lazygit nvim opencode services ssh yazi zsh)
+STOW_PACKAGES=(agents backup claude ddev git herdr lazygit nvim opencode services ssh yazi zsh)
 
 log() { printf '\n==> %s\n' "$*"; }
 

@@ -45,7 +45,6 @@ package-name/
 | agents | Shared global `AGENTS.md` for every coding agent, imported by `~/.claude/CLAUDE.md` and loaded by OpenCode through `instructions` |
 | claude | Claude Code settings, status line, skills shared with OpenCode (which also reads `~/.claude/skills`), and the Coolify MCP headers helper |
 | opencode | OpenCode configuration, OpenCode-only rules, skills, commands, plugins, and `home-dev` Web service |
-| hindsight | Self-hosted coding-agent memory configuration |
 | services | `home-dev` user units (9Router, Headroom, diagnostics) and the File Browser stack |
 | backup | Nightly restic backup of `home-dev` state to Backblaze B2 |
 
@@ -54,13 +53,13 @@ package-name/
 The dotfiles hold the recipe; restic on Backblaze B2 holds the state the recipe
 cannot regenerate: all of `$HOME` minus the caches and toolchains listed in
 `backup/.config/restic/excludes` (app state and auth, secrets files, and the
-DDEV mkcert CA), plus the Hindsight and File Browser Docker volumes.
+DDEV mkcert CA), plus the File Browser Docker volume and the retired Hindsight one.
 `~/Projects`, `~/Sites`, and site databases are not backed up: push
 repositories to their remotes, and re-clone or re-pull sites after a rebuild.
-The Traefik routes for 9router, Hindsight, File Browser and the web UIs are
+The Traefik routes for 9router, File Browser and the web UIs are
 tracked in the `ddev` package. Hand-made secrets also live off-box as Bitwarden
 secure notes, one per file, listed in `secrets.list`: `home-dev restic` (repository
-URL, B2 key, restic password) plus the Coolify MCP, Hindsight, Figma, OCR, 9Router
+URL, B2 key, restic password) plus the Coolify MCP, Figma, OCR, 9Router
 and Firecrawl keys. Run `~/dotfiles/save-secrets-wizard.sh` after adding or rotating
 one; the rebuild wizard writes them back before the restore.
 
@@ -351,17 +350,16 @@ sudo systemctl enable --now ddev-router-firewall.service \
 sudo ufw reload
 ```
 
-### OpenCode and Hindsight
+### OpenCode
 
 The OpenCode package includes the global agents, commands, skills, and model
-configuration. Hindsight runs locally in Docker and stores its database in a
-named volume; only its portable configuration is tracked.
+configuration.
 
-Deploy both packages without folding their directories so machine-local files
-can coexist with the tracked symlinks:
+Deploy it without folding its directories so machine-local files can coexist
+with the tracked symlinks:
 
 ```bash
-stow --no-folding --restow --dir="$HOME/dotfiles" --target="$HOME" hindsight opencode
+stow --no-folding --restow --dir="$HOME/dotfiles" --target="$HOME" opencode
 ```
 
 The `9router-web-search` and `9router-web-fetch` skills call a `9r` wrapper that
@@ -377,30 +375,6 @@ SH
 chmod 600 "$HOME/.zshenv"
 ln -sf "$HOME/.config/opencode/skills/9router-web-search/scripts/9r" "$HOME/.local/bin/9r"
 ```
-
-Create the owner-only credential file from the tracked template and set both
-keys to the 9Router API key. Never commit this file:
-
-```bash
-test -e "$HOME/.config/hindsight/credentials.env" || \
-  install -m 0600 \
-    "$HOME/.config/hindsight/credentials.env.example" \
-    "$HOME/.config/hindsight/credentials.env"
-```
-
-Start the pinned Hindsight 0.10.0 server and install the pinned coding-agent
-integration for OpenCode:
-
-```bash
-docker compose -f "$HOME/.config/hindsight/compose.yaml" up -d
-npx -y @vectorize-io/hindsight-coding-agents@0.6.1 \
-  install opencode \
-  --server self-hosted \
-  --api-url http://127.0.0.1:8888
-```
-
-The installer stages generated runtime files under `~/.hindsight/coding-agents`.
-Its runtime, logs, memory database, and credentials remain machine-local.
 
 The `opencode` package also auto-discovers the local OpenCodeReview plugin. Stow
 deploys only `~/.opencodereview/config.example.json`; it never replaces the
@@ -426,22 +400,15 @@ opencode debug config
 
 ### Rotating the 9Router API key
 
-One key authenticates OpenCode's model calls, the `9r` web search and fetch
-wrapper, and Hindsight's extraction and reflection. It is stored in three
-machine-local files, none of them tracked, so every copy has to be replaced
-together.
+One key authenticates OpenCode's model calls and the `9r` web search and fetch
+wrapper. It is stored in two machine-local files, neither of them tracked, so
+both copies have to be replaced together.
 
 1. In the 9Router dashboard, issue a new key and delete the old one.
 2. Set `NINEROUTER_KEY` in `~/.zshenv`.
-3. Set `HINDSIGHT_API_LLM_API_KEY` and `HINDSIGHT_API_REFLECT_LLM_API_KEY` in
-   `~/.config/hindsight/credentials.env`.
-4. Update OpenCode's own credential store with `opencode auth login`, then
+3. Update OpenCode's own credential store with `opencode auth login`, then
    choose 9Router.
-5. Restart both consumers, then quit and restart OpenCode:
-
-```bash
-docker compose -f "$HOME/.config/hindsight/compose.yaml" up -d
-```
+4. Quit and restart OpenCode.
 
 Verify that the new key is accepted and the old one is not:
 

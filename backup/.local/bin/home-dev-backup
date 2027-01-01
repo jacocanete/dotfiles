@@ -9,6 +9,7 @@ set +a
 export PATH=$HOME/.local/bin:$PATH
 
 # Only service state that git cannot recreate; project and site databases are rebuilt from their repos.
+# Hindsight is retired, but its memories stay recoverable while the volume exists.
 KEEP_VOLUMES='^(hindsight_hindsight-data|filebrowser-quantum-state)$'
 
 rc=0
