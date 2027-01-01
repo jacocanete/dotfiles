@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Windows
+Comment=Close heavy apps and start the Windows VM
+Exec=/home/jacocanete/.local/bin/windows-mode
+Icon=windows
+Terminal=false
+Categories=System;

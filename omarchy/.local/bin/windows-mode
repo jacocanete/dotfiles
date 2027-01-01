@@ -1,0 +1,109 @@
+#!/bin/bash
+# windows-mode: give the laptop's memory to the Windows VM. Asks the heavy apps
+# to quit, starts Omarchy's Windows VM, and reopens them once it has shut down.
+#
+#   windows-mode           start
+#   windows-mode --check   show what would be closed and the free memory
+set -uo pipefail
+
+# An 8G guest plus QEMU's overhead, with some room left for the desktop.
+NEED_MB=${WINDOWS_MODE_NEED_MB:-10240}
+QUIT_TIMEOUT=${WINDOWS_MODE_QUIT_TIMEOUT:-20}
+
+APPS=(Chrome Slack 1Password)
+declare -A BINARY=(
+  [Chrome]=/opt/google/chrome/chrome
+  [Slack]=/usr/lib/slack/slack
+  [1Password]=/opt/1Password/1password
+)
+
+# The app's main process only: helpers carry --type= and exit along with it.
+main_pids() {
+  pgrep -u "$UID" -af "^${BINARY[$1]}( |\$)" | awk '!/ --type=/ {print $1}'
+}
+free_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo; }
+vm_running() { [[ -n $(ss -Hltn 'sport = :8006') ]]; }
+notify() { omarchy-notification-send -i windows -u "${3:-normal}" "$1" "$2" 9>&-; }
+top_users() {
+  ps -u "$UID" -o rss=,comm= | awk '{m[$2] += $1} END {for (c in m) printf "%d %s\n", m[c] / 1024, c}' |
+    sort -rn | awk 'NR <= 3 {printf "%s%s %.1f GB", (NR > 1 ? ", " : ""), $2, $1 / 1024}'
+}
+
+running=()
+for app in "${APPS[@]}"; do [[ -n $(main_pids "$app") ]] && running+=("$app"); done
+names=$(printf '%s, ' "${running[@]}")
+names=${names%, }
+
+case ${1:-} in
+"") ;;
+--check)
+  echo "Would close: ${names:-nothing}"
+  echo "Free now: $(free_mb) MB (needs $NEED_MB MB after closing them)"
+  vm_running && echo "Windows VM: running" || echo "Windows VM: stopped"
+  exit 0
+  ;;
+*) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 0 ;;
+esac
+
+exec 9>"${XDG_RUNTIME_DIR:?}/windows-mode.lock"
+flock -n 9 || exit 0
+
+if [[ ! -f $HOME/.local/share/applications/windows-vm.desktop ]]; then
+  notify "Windows Mode" "Install the Windows VM first: omarchy windows vm install" critical
+  exit 1
+fi
+
+if ((${#running[@]})); then
+  choice=$(omarchy-menu-select "Close $names?" "Close and start Windows" "Cancel" 9>&-) || exit 0
+  [[ $choice == "Close and start Windows" ]] || exit 0
+fi
+
+closed=()
+reopen() {
+  ((${#closed[@]})) || return 0
+  # With the VM still up, reopening everything is what would exhaust memory.
+  if vm_running; then
+    notify "Windows is still running" "Your apps stay closed. Stop it with: omarchy windows vm stop" critical
+    return 0
+  fi
+  local app
+  for app in "${closed[@]}"; do
+    case $app in
+    Chrome) uwsm-app -- google-chrome-stable --restore-last-session ;;
+    Slack) uwsm-app -- slack.desktop ;;
+    1Password) uwsm-app -- 1password.desktop ;;
+    esac >/dev/null 2>&1 9>&- &
+  done
+}
+trap reopen EXIT
+trap 'exit 130' INT TERM HUP
+
+# SIGTERM is a normal quit for all three. Nothing is ever force-killed.
+for app in "${running[@]}"; do
+  mapfile -t pids < <(main_pids "$app")
+  ((${#pids[@]})) && kill -TERM "${pids[@]}" 2>/dev/null
+done
+
+deadline=$((SECONDS + QUIT_TIMEOUT))
+stuck=("${running[@]}")
+while ((${#stuck[@]})); do
+  waiting=()
+  for app in "${stuck[@]}"; do
+    if [[ -n $(main_pids "$app") ]]; then waiting+=("$app"); else closed+=("$app"); fi
+  done
+  stuck=("${waiting[@]}")
+  ((${#stuck[@]})) || break
+  if ((SECONDS >= deadline)); then
+    notify "Windows not started" "Still open: ${stuck[*]}. Close it and try again." critical
+    exit 1
+  fi
+  sleep 0.5
+done
+((${#closed[@]})) && sleep 1
+
+if ! vm_running && (($(free_mb) < NEED_MB)); then
+  notify "Windows not started" "Only $(free_mb) MB free, needs $NEED_MB MB. Using most: $(top_users)" critical
+  exit 1
+fi
+
+omarchy-windows-vm launch 9>&-
