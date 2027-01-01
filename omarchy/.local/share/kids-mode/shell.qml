@@ -40,6 +40,24 @@ ShellRoot {
     }
   }
 
+  property var singing: null
+  function sing(letter) {
+    // One voice at a time, and never throttled, or quick typing would drop notes from the tune.
+    if (singing) singing.stop()
+    singing = voices.objectAt(letter.charCodeAt(0) - 65)
+    singing.play()
+  }
+
+  Instantiator {
+    id: voices
+    model: 26
+    delegate: SoundEffect {
+      required property int index
+      source: Qt.resolvedUrl("sounds/letter-" + String.fromCharCode(97 + index) + ".wav")
+      volume: 0.8
+    }
+  }
+
   Instantiator {
     id: sounds
     // Two of each, so one can start while the last is still ringing.
@@ -107,6 +125,24 @@ ShellRoot {
           root.play(root.animalSounds[rider] || "whistle-up")
         }
 
+        function celebrate() {
+          rainbow.restart()
+          for (let i = 0; i < 5; i++) burst(root.between(0, width), root.between(0, height * 0.6), 22)
+          root.play("tada")
+        }
+
+        // How many letters of the alphabet she has sung in order, starting from A.
+        property int sung: 0
+        function follow(letter) {
+          const index = letter.charCodeAt(0) - 65
+          sung = index === sung ? sung + 1 : index === 0 ? 1 : 0
+          if (sung < 26) return
+          sung = 0
+          finale.restart()
+        }
+        // Lets the Z finish first.
+        Timer { id: finale; interval: 1200; onTriggered: stage.celebrate() }
+
         function key(event) {
           const letter = event.text.toUpperCase()
           if (/^[A-Z]$/.test(letter)) {
@@ -115,8 +151,8 @@ ShellRoot {
             pop(letter, { size: size, x: x, y: y, move: "wiggle" })
             pop(root.letters[letter], { size: size * 0.75, x: x + size * 0.8, y: y, move: "wiggle" })
             burst(x, y, 14)
-            const animal = root.animalSounds[root.letters[letter]]
-            root.play(animal || (Math.random() < 0.3 ? root.pick(root.silly) : "note" + letter.charCodeAt(0) % 10))
+            root.sing(letter)
+            follow(letter)
           } else if (/^[1-9]$/.test(letter)) {
             // Count them out: 4 shows a big 4 and four of something.
             const n = Number(letter), thing = root.pick(root.things), size = unit * 0.15
@@ -125,9 +161,7 @@ ShellRoot {
             for (let i = 0; i < n; i++) pop(thing, { size: size, x: width / 2 + (i - (n - 1) / 2) * size * 1.15, y: y, move: "bounce" })
             root.play("note" + n)
           } else if (event.key === Qt.Key_Space) {
-            rainbow.restart()
-            for (let i = 0; i < 5; i++) burst(root.between(0, width), root.between(0, height * 0.6), 22)
-            root.play("tada")
+            celebrate()
           } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
             ride(event.key === Qt.Key_Left)
           } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
