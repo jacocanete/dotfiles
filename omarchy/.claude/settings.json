@@ -119,6 +119,7 @@
   "theme": "custom:omarchy",
   "switchModelsOnFlag": true,
   "agentPushNotifEnabled": true,
+  "remoteControlAtStartup": true,
   "autoMode": {
     "environment": [
       "### Org-wide",
