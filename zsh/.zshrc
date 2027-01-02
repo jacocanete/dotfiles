@@ -158,8 +158,9 @@ if [[ "$HOST" == "home-dev" && -t 0 && -t 1 && -n "$SSH_CONNECTION" && -z "$HERD
 fi
 
 # Herdr can draw images, but Claude Code doesn't recognise the terminal name it
-# reports (anthropics/claude-code#101306)
-if [[ "$HERDR_ENV" == 1 ]]; then
+# reports (anthropics/claude-code#101306). HERDR_ENV marks the terminal Herdr,
+# HC_TERMINAL_ID the Herdr app, whose background chats lose the terminal name.
+if [[ "$HERDR_ENV" == 1 || -n "$HC_TERMINAL_ID" ]]; then
   export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1 CLAUDE_CODE_IMAGE_THUMBNAILS=1
 fi
 

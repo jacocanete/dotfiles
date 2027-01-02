@@ -48,7 +48,10 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 - Designing or critiquing UI: pull real-app precedent from the Mobbin MCP first. A single screen → `search_screens`; a component or page section → `search_sections`; a multi-screen journey (onboarding, checkout) → `search_flows`.
 
 ### Panes, other agents, other machines: Herdr
-- Herdr is the terminal workspace on all three machines, and sessions usually run in one of its panes (`HERDR_ENV=1` confirms it). Run `herdr --skill` before your first control command: it is the current guide to syntax and IDs.
+- Herdr is the terminal workspace on all three machines, in two versions that don't share terminals. Check which one you are in before your first control command, and read its guide:
+  - `HC_TERMINAL_ID` set → the Herdr app, which the user watches from any machine or the phone. `hc --skill` covers terminals and agents, `herdr-app --skill` covers the window.
+  - `HERDR_ENV=1` → the terminal version. `herdr --skill`.
+- The `herdr` commands below are for the terminal version. In the app, use `hc ls`, `hc read <t>`, `hc wait <t> --output <text>` and `hc run --on <machine>` (`hc machine ls` shows the names). To show the user a new pane, copy the `herdr.space` and `herdr.tab` labels from `hc get $HC_TERMINAL_ID` onto `hc run --bg`.
 - Long-running process the user may want to watch (dev server, log tail, test watcher) → a sibling pane opened with `--no-focus`, rather than a hidden background command. Wait for its readiness line with `herdr pane wait-output`.
 - Another agent's work → `herdr agent list`, then `herdr agent read <pane>`. Working alongside other agents, below, says when to look.
 - Work on another machine → `herdr --machine <label> ...` reaches its panes and agents (`home-dev`, `gaming-pc`, `probook`; `herdr machine list` shows the ones saved here). Plain one-off commands still go over `ssh`.
@@ -113,7 +116,7 @@ The tools below are defaults, not rituals. Use one when it answers faster or bet
 
 ## Working alongside other agents
 Before your first edit in a repository, find out who else is in it:
-- Inside Herdr (`HERDR_ENV=1`), run `herdr agent list`, then `herdr agent read <pane>` on every other agent whose `cwd` is the repository, inside it, or a parent folder of it. `cwd` is often just where the agent was started, so its screen decides which repository and files it is working on.
+- Inside Herdr, run `herdr agent list`, then `herdr agent read <pane>` (in the app: `hc ls`, then `hc read <t>`) on every other agent whose `cwd` is the repository, inside it, or a parent folder of it. `cwd` is often just where the agent was started, so its screen decides which repository and files it is working on.
 - Everywhere, check for uncommitted changes you did not make. They belong to the user or another agent, possibly one Herdr cannot see, such as a desktop app session.
 
 Then act on what you found:

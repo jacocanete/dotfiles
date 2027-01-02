@@ -62,9 +62,10 @@ _clear() {
 
 # _remote: true when the human's browser is on another machine than this shell.
 # A Herdr server can outlive the SSH login that started it, so a Linux pane
-# without a display counts too.
+# without a display counts too. So does any terminal of the Herdr app, which can
+# be watched from another computer or the phone.
 _remote() {
-  [[ -n "${SSH_CONNECTION:-}" ]] && return 0
+  [[ -n "${SSH_CONNECTION:-}${HC_TERMINAL_ID:-}" ]] && return 0
   [[ "${HERDR_ENV:-}" == 1 && "$(uname)" == Linux && -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]
 }
 
@@ -120,10 +121,26 @@ _herdr_pane() {
   _opened "the pane below"
 }
 
+# _app_pane COMMAND does the same in the Herdr app, which shows a terminal in the
+# tab its labels name.
+_app_pane() {
+  local labels space tab
+  [[ -n "${HC_TERMINAL_ID:-}" ]] || return 0
+  command -v hc >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
+  labels=$(hc get --json "$HC_TERMINAL_ID" |
+    jq -er '.labels | select(."herdr.space" and ."herdr.tab") | "\(."herdr.space") \(."herdr.tab")"') || return 0
+  read -r space tab <<<"$labels"
+  # A failure leaves a shell, so the pane stays open to show it.
+  hc run --bg --no-notify --cwd "$PWD" --label "herdr.space=$space" --label "herdr.tab=$tab" \
+    -- bash -c "$1 || exec bash" >/dev/null || return 0
+  _opened "a new pane in this tab"
+}
+
 # _own_window: on an Omarchy desktop, run the wizard in a floating window of its
-# own, or on a server inside Herdr in a pane of its own, and leave this terminal
-# free. WIZARD_INLINE=1 keeps it here instead. WIZARD_WAIT=1 makes this terminal
-# wait for the result, so an agent can run it in the background and be woken.
+# own, or in a pane of its own on a server inside Herdr and anywhere in the Herdr
+# app, and leave this terminal free. WIZARD_INLINE=1 keeps it here instead.
+# WIZARD_WAIT=1 makes this terminal wait for the result, so an agent can run it in
+# the background and be woken.
 _own_window() {
   [[ -z "${WIZARD_WINDOW:-}" && -z "${WIZARD_INLINE:-}" ]] || return 0
   [[ -f "$0" ]] || return 0
@@ -142,7 +159,7 @@ _own_window() {
   # The window starts elsewhere with its own environment: pass on what matters.
   printf -v cmd '%q ' env -C "$PWD" WIZARD_WINDOW=1 WIZARD_RESULT="$WIZARD_RESULT" \
     ENV_FILE="$ENV_FILE" PATH="$PATH" bash -c "$runner" wizard "$(realpath "$0")" "$@"
-  if _remote; then _herdr_pane "$cmd"; return 0; fi
+  if _remote; then _herdr_pane "$cmd"; _app_pane "$cmd"; return 0; fi
   [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v "$launcher" >/dev/null 2>&1 || return 0
   # finish shows its own closing line, so only a failure needs the launcher's.
   "$launcher" "$cmd && exit" >/dev/null 2>&1 </dev/null &

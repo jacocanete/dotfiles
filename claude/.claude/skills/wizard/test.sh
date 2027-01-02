@@ -7,7 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 dir=$(mktemp -d)
 export TMUX_TMPDIR="$dir"
 trap 'tmux kill-server 2>/dev/null || true; rm -rf "$dir"' EXIT
-unset TMUX SSH_CONNECTION HERDR_ENV WIZARD_WINDOW WIZARD_INLINE WIZARD_RESULT
+unset TMUX SSH_CONNECTION HERDR_ENV HC_TERMINAL_ID WIZARD_WINDOW WIZARD_INLINE WIZARD_RESULT
 export WAYLAND_DISPLAY=test ENV_FILE="$dir/env"
 
 mkdir "$dir/bin"
@@ -59,6 +59,21 @@ check early 1 'ended early' answer early
 check ctrl-c 130 'cancelled (Ctrl-C)' tmux send-keys -t wizard C-c
 check closed 129 'cancelled (window closed)' tmux kill-session -t wizard
 check killed 129 'cancelled (window closed)' eval 'pkill -KILL -s "$(tmux display -pt wizard "#{pane_pid}")"'
+
+# In the Herdr app it opens in the tab of the terminal that started it.
+cat >"$dir/bin/hc" <<'EOF'
+#!/bin/bash
+if [[ "$1" == get ]]; then
+  echo '{"labels":{"herdr.space":"sp1","herdr.tab":"tb1"}}'
+else
+  printf '%s\n' "$*" >"$TMUX_TMPDIR/hc-args"
+  while [[ "$1" != -- ]]; do shift; done; shift
+  tmux new-session -d -s wizard "$@"
+fi
+EOF
+chmod +x "$dir/bin/hc"
+HC_TERMINAL_ID=t7 check app-pane 0 'open in a new pane in this tab' answer Ada
+grep -qF -- '--label herdr.space=sp1 --label herdr.tab=tb1' "$dir/hc-args"
 
 # With nowhere to open, it must stop rather than blank out saved values.
 echo TOKEN=keep >"$ENV_FILE"
